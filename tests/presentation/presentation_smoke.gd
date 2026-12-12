@@ -72,6 +72,4 @@ func _init() -> void:
 	)
 
 	world.queue_free()
-	await process_frame
-	await process_frame
-	quit(0)
+	CleanExit.quit(self)
