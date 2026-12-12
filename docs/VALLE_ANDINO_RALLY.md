@@ -225,4 +225,4 @@ Integrar los cuatro GT de PR #51 conservando pivotes, materiales y LOD. Ajustes 
 
 - `tests/integration/rally_route_smoke.gd`: longitud 3D y de cada sector (±1 m), Curve3D como medida independiente, altitudes, curvas, horquillas, anchos, eventos, 50 segmentos contiguos, determinismo, consultas de `RallyRoute` cada 25 m (distancia, en pista, altura de calzada), ruta abierta sin vuelta, y dos conducciones con la física actual: horquillas del km 8,6 en subida y descenso del km 17,1.
 - `tools/dev/rally_full_drive.gd`: los 25 km completos. No está en CI porque dura ~12 s con `--fixed-fps` y depende del ajuste del piloto automático; ejecutarla al cambiar el diseño.
-- El circuito cerrado no cambia: no se ha modificado ningún archivo existente salvo el filtro de exportación (`*.json`).
+- El circuito cerrado no cambia: no se ha modificado ningún archivo existente salvo la documentación. Godot exporta el diseño `.json` sin configuración adicional.
