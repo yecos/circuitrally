@@ -13,6 +13,8 @@
 - Los PR se fusionan cuando la CI pasa, sin esperar la aprobación del otro desarrollador, salvo si tocan archivos de su departamento. `main` exige las pruebas de Linux y Windows en lugar de una aprobación.
 
 ### Añadido
+- Valle Andino Rally, fase 2 (#40): ruta de punto a punto de 25.000 m medidos en 3D, seis sectores, 120 curvas, de 1.450 a 2.300 m. Se genera de forma determinista desde `core/track_data/rally/valle_andino.json` y se conduce con la física actual (16:57 con el piloto automático). Aún sin mallas ni colisiones: ver `docs/VALLE_ANDINO_RALLY.md`.
+- Herramientas `tools/dev/rally_route_report.gd` (validación, vista cenital y perfil) y `tools/dev/rally_full_drive.gd` (recorrido completo).
 - Contratos `VehicleState`, `RaceState` y `WeatherState`.
 - Compilación y arranque automáticos en Windows y Linux, con artefactos descargables.
 - Comprobaciones de recursos, arquitectura y propiedad de archivos.
