@@ -35,6 +35,33 @@ static func cylinder(radius: float, height: float, position: Vector3, mat: Mater
 	node.material_override = mat
 	return node
 
+## Los GLB de la colección GT no traen puntos de faros. Se añaden marcadores
+## Headlight_L/R y Taillight_L/R en las esquinas de la carrocería (delante es -Z).
+static func add_gt_light_markers(model: Node3D) -> void:
+	var bounds := AABB()
+	var first := true
+	for mesh in model.find_children("*", "MeshInstance3D", true, false):
+		var xform := (mesh as Node3D).transform
+		var current := mesh.get_parent()
+		while current != null and current != model:
+			if current is Node3D:
+				xform = (current as Node3D).transform * xform
+			current = current.get_parent()
+		var box := xform * (mesh as MeshInstance3D).get_aabb()
+		bounds = box if first else bounds.merge(box)
+		first = false
+	if first:
+		return
+	var height := bounds.position.y + bounds.size.y * 0.45
+	for side in [-1.0, 1.0]:
+		var x: float = bounds.get_center().x + float(side) * bounds.size.x * 0.32
+		var suffix: String = "L" if float(side) < 0.0 else "R"
+		for spec in [["Headlight_", bounds.position.z], ["Taillight_", bounds.end.z]]:
+			var marker := Node3D.new()
+			marker.name = String(spec[0]) + suffix
+			marker.position = Vector3(x, height, float(spec[1]))
+			model.add_child(marker)
+
 static func build(parent: Node3D, body_color: Color, accent_color: Color = Color("#f6f4ed")) -> Dictionary:
 	# Local art test: preserve the simulation footprint and use the new GT meshes.
 	var palette: Array[Color] = [Color("#ef4052"), Color("#2f7fff"), Color("#ffd33f"), Color("#a858e8"), Color("#35c977"), Color("#f5f5f2")]
@@ -51,6 +78,7 @@ static func build(parent: Node3D, body_color: Color, accent_color: Color = Color
 			candidate.scale = Vector3.ONE * 0.70
 			candidate.set_meta("gt_art_candidate", true)
 			candidate.set_meta("gt_variant", variant)
+			add_gt_light_markers(candidate)
 			parent.add_child(candidate)
 			print("GT_ART_RACE variant=", variant, " wheels=", candidate_wheels.size())
 			return {"root": candidate, "wheels": candidate_wheels}

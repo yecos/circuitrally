@@ -17,4 +17,5 @@ func run():
 				assert(w.global_position.is_equal_approx(origin))
 			print("GT-R",c," LOD ",l," PASS")
 			model.free()
+	print("HGE_GT_COLLECTION_OK")
 	quit()

@@ -99,6 +99,7 @@ func _build_visual_details() -> void:
 	if _visual.has_meta("gt_art_candidate"):
 		for side in [-1.0, 1.0]:
 			var beam := SpotLight3D.new()
+			beam.name = "HeadlightL" if side < 0.0 else "HeadlightR"
 			beam.position = Vector3(side * 0.48, 0.40, -1.55)
 			beam.rotation_degrees.x = -5.0
 			beam.light_color = Color("#fff0c8")
@@ -107,6 +108,7 @@ func _build_visual_details() -> void:
 			beam.spot_angle = 31.0
 			_visual_detail_rig.add_child(beam)
 			_headlight_lights.append(beam)
+		_build_gt_light_details()
 		return
 	for side in [-1.0, 1.0]:
 		_visual_detail_rig.add_child(
@@ -153,6 +155,24 @@ func _build_visual_details() -> void:
 			carbon
 		)
 	)
+
+# Pilotos de freno y brillo de faros para los coches GT, en las esquinas del modelo.
+# Usan los mismos materiales que el coche base, así que frenan y se encienden igual.
+func _build_gt_light_details() -> void:
+	for suffix in ["L", "R"]:
+		var head := AssetLibrary3D.find_node_recursive(_visual, "Headlight_" + suffix) as Node3D
+		var tail := AssetLibrary3D.find_node_recursive(_visual, "Taillight_" + suffix) as Node3D
+		if head:
+			_visual_detail_rig.add_child(RaceCarVisual3D.box(
+				Vector3(0.30, 0.05, 0.03), _visual.transform * head.position + Vector3(0.0, 0.0, -0.01), _headlight_material))
+		if tail:
+			_visual_detail_rig.add_child(RaceCarVisual3D.box(
+				Vector3(0.30, 0.05, 0.03), _visual.transform * tail.position + Vector3(0.0, 0.0, 0.01), _brake_light_material))
+	var tail_l := AssetLibrary3D.find_node_recursive(_visual, "Taillight_L") as Node3D
+	if tail_l:
+		var center := _visual.transform * tail_l.position
+		_visual_detail_rig.add_child(RaceCarVisual3D.box(
+			Vector3(0.14, 0.04, 0.03), Vector3(0.0, center.y + 0.06, center.z + 0.01), _brake_light_material))
 
 func _build_audio() -> void:
 	var engine_audio := EngineAudio3D.new()
@@ -264,6 +284,7 @@ func _switch_gt_lod(target: int) -> void:
 	replacement.transform = _visual.transform
 	replacement.set_meta("gt_art_candidate", true)
 	replacement.set_meta("gt_variant", variant)
+	RaceCarVisual3D.add_gt_light_markers(replacement)
 	var old := _visual
 	remove_child(old)
 	replacement.name = "RaceCarVisual"
