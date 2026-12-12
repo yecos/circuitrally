@@ -5,6 +5,7 @@ Responsable: yecos. El estilo definitivo está pendiente de ART-01 (#7) y del ac
 ## Base actual
 - Coches GT de bajo detalle, con pintura brillante y un color por equipo.
 - Materiales procedurales de asfalto, pianos, escapatorias y hierba, sin texturas externas.
+- Valle Andino: adoquín, grava, terreno por altitud y pendiente, agua, hormigón y marcas viales (`presentation/tracks/rally/rally_materials.gd`), también procedurales. Para sustituirlos basta con cambiar el material: la calzada lleva UV de 0 a 1 a lo ancho y 1 cada 5 m a lo largo.
 - Tres momentos del día (día, hora dorada y noche) combinables con lluvia.
 - Render Forward+ con niebla, reflejos y oclusión ambiental.
 
