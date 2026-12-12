@@ -10,9 +10,10 @@ Actualizado: 2026-12-12.
 ## En curso
 - Valle Andino Rally: fase 2 hecha (ruta de 25 km recorrible). Siguiente: terreno adaptado a la carretera (#41). Hay trabajo de terreno sin publicar en la carpeta `circuitrally-valle-andino` de Mateo (`core/track_data/rally/rally_terrain*.gd`).
 - Física en pendientes y rutas abiertas (#50, Niyes112) para conducir la ruta con desniveles reales.
+- Circuit Rally Studio Hub, V1 (Studio Core) hecha: panel del proyecto, Game Design Bible (`studio/gdd/`), galería, catálogo de assets y búsqueda. Muchas secciones del GDD están «Pendiente de definir» a propósito: completarlas es trabajo de diseño, no del Hub. Siguiente versión prevista: V2 Creative (dirección de arte, moodboards, visor GLB, Vehicle Studio, AI Studio).
 
 ## Pruebas (develop, 2026-12-12, Linux)
 23 de 23 correctas con `scripts/dev/test.sh`; el juego arranca sin errores. La CI de GitHub valida Linux y Windows en cada publicación en develop.
 
 ## Pendiente de validar
-- Circuit Rally Hub y los comandos INICIAR, SINCRONIZAR y FINALIZAR en el equipo Windows de Niyes112.
+- Circuit Rally Studio Hub (incluido Studio Core) y los comandos INICIAR, SINCRONIZAR y FINALIZAR en el equipo Windows de Niyes112.

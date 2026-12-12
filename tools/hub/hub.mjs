@@ -16,6 +16,11 @@ import { detectGodot, launchGodot, listScenes, readLog, logsDir, runTests, detec
 import { readContext } from "./lib/context.mjs";
 import { aiTools, openTerminal, startAssistant, START_INSTRUCTIONS } from "./lib/launchers.mjs";
 import { run, which, isWindows, launchDetached } from "./lib/proc.mjs";
+import { overview, search, validate, readProject, saveProject } from "./lib/studio/index.mjs";
+import { listSections, getSection, saveSection, sectionAt, GDD_STATES, GDD_CATEGORIES } from "./lib/studio/gdd.mjs";
+import { listItems, getItem, saveItem, importImage, ART_STATES, KINDS, CATEGORIES } from "./lib/studio/gallery.mjs";
+import { scanAssets, assetHistory, saveAssetMeta, importModel, ASSET_STATES, ASSET_CATEGORIES } from "./lib/studio/assets.mjs";
+import { safeRel, MEDIA_EXT } from "./lib/studio/common.mjs";
 
 const APP_ID = "circuitrally-hub";
 const args = process.argv.slice(2);
@@ -101,13 +106,17 @@ function send(res, status, body, type = "application/json; charset=utf-8") {
   res.writeHead(status, { "Content-Type": type, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
   res.end(type.startsWith("application/json") ? JSON.stringify(body) : body);
 }
-async function readBody(req) {
+async function readBody(req, limit = 1e6) {
   let data = "";
-  for await (const chunk of req) { data += chunk; if (data.length > 1e6) throw httpError(413, "Petición demasiado grande"); }
+  for await (const chunk of req) { data += chunk; if (data.length > limit) throw httpError(413, "Petición demasiado grande"); }
   if (!data) return {};
   try { return JSON.parse(data); } catch { throw httpError(400, "JSON no válido"); }
 }
-const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2" };
+const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif", ".glb": "model/gltf-binary", ".gltf": "model/gltf+json", ".bin": "application/octet-stream", ".mp4": "video/mp4", ".webm": "video/webm", ".woff2": "font/woff2" };
+// Rutas de importación: admiten archivos grandes codificados en base64.
+const UPLOAD_ROUTES = new Set(["POST /api/studio/gallery/import", "POST /api/studio/assets/import"]);
+const UPLOAD_LIMIT = 75 * 1024 * 1024;
+async function cacheDir(root) { return path.join(await new Repo(root).stateDir(), "cache"); }
 
 function needRoot() {
   const r = projectRoot();
@@ -222,6 +231,44 @@ const routes = {
     saveConfig({ projectPath: dest });
     return { root: dest };
   },
+  // ---------- Studio Core ----------
+  "GET /api/studio/overview": async () => { const root = needRoot(); return overview(root, new Repo(root), { cacheDir: await cacheDir(root) }); },
+  "GET /api/studio/project": () => ({ project: readProject(needRoot()) }),
+  "POST /api/studio/project": async (_q, body) => ({ project: saveProject(needRoot(), body) }),
+  "GET /api/studio/search": async (q) => { const root = needRoot(); return { results: await search(root, new Repo(root), q.get("q") || "", { cacheDir: await cacheDir(root) }) }; },
+  "GET /api/studio/validate": async () => { const root = needRoot(); return validate(root, new Repo(root)); },
+  "GET /api/studio/doc": async (q) => {
+    const { full, rel } = safeRel(needRoot(), q.get("path"));
+    if (!/\.md$/i.test(rel) || !fs.existsSync(full)) throw httpError(404, "Documento no encontrado");
+    return { path: rel, text: fs.readFileSync(full, "utf8") };
+  },
+  "GET /api/studio/gdd": () => ({ sections: listSections(needRoot()), states: GDD_STATES, categories: GDD_CATEGORIES }),
+  "GET /api/studio/gdd/section": async (q) => { const root = needRoot(); return getSection(root, new Repo(root), q.get("id")); },
+  "GET /api/studio/gdd/version": async (q) => { const root = needRoot(); return sectionAt(root, new Repo(root), q.get("id"), q.get("commit")); },
+  "POST /api/studio/gdd/section": async (_q, body) => saveSection(needRoot(), body.id || null, body),
+  "GET /api/studio/gallery": () => ({ items: listItems(needRoot()), states: ART_STATES, kinds: KINDS, categories: CATEGORIES }),
+  "GET /api/studio/gallery/item": (q) => getItem(needRoot(), q.get("id")),
+  "POST /api/studio/gallery/item": async (_q, body) => saveItem(needRoot(), body.id || null, body),
+  "POST /api/studio/gallery/import": async (_q, body) => { const root = needRoot(); return importImage(root, new Repo(root), body); },
+  "GET /api/studio/assets": async () => { const root = needRoot(); return { assets: await scanAssets(root, new Repo(root), { cacheDir: await cacheDir(root) }), states: ASSET_STATES, categories: ASSET_CATEGORIES }; },
+  "GET /api/studio/assets/history": async (q) => {
+    const root = needRoot();
+    const repo = new Repo(root);
+    const a = (await scanAssets(root, repo, { cacheDir: await cacheDir(root) })).find((x) => x.id === q.get("id"));
+    if (!a) throw httpError(404, "Asset no encontrado");
+    return assetHistory(repo, a);
+  },
+  "POST /api/studio/assets/meta": async (_q, body) => saveAssetMeta(needRoot(), body.id, body),
+  "POST /api/studio/assets/import": async (_q, body) => { const root = needRoot(); return importModel(root, new Repo(root), body); },
+  "POST /api/studio/open": async (_q, body) => {
+    const root = needRoot();
+    const { full } = safeRel(root, body.path);
+    if (!fs.existsSync(full)) throw httpError(404, "No existe ese archivo");
+    const target = body.reveal ? path.dirname(full) : full;
+    if (/\.blend$/i.test(full)) { const b = detectBlender(loadConfig().blenderPath); if (b) { launchDetached(b, [full], { cwd: root }); return { opened: "Blender" }; } }
+    launchDetached(isWindows ? "explorer.exe" : process.platform === "darwin" ? "open" : "xdg-open", [target]);
+    return { opened: path.basename(target) };
+  },
   "POST /api/quit": () => { setTimeout(() => process.exit(0), 200); return { bye: true }; },
 };
 
@@ -235,13 +282,23 @@ const server = http.createServer(async (req, res) => {
     // Defensa contra DNS rebinding y peticiones de otras páginas web: Host exacto y token por sesión.
     if (!checkHost(req)) return send(res, 403, { error: "Host no permitido" });
     const url = new URL(req.url, `http://127.0.0.1:${PORT}`);
+    // Archivos del proyecto (imágenes, modelos) para la galería y el visor. <img> no envía cabeceras:
+    // el token va en la URL y solo se sirven tipos de medios dentro del repositorio.
+    if (url.pathname === "/media") {
+      if (url.searchParams.get("t") !== TOKEN) return send(res, 401, { error: "Token no válido" });
+      const { full } = safeRel(needRoot(), url.searchParams.get("path"));
+      if (!MEDIA_EXT.test(full) || !fs.existsSync(full) || !fs.statSync(full).isFile()) return send(res, 404, { error: "No encontrado" });
+      const ext = path.extname(full).toLowerCase();
+      res.writeHead(200, { "Content-Type": MIME[ext] || "application/octet-stream", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox", "Cache-Control": "private, max-age=300", "X-Content-Type-Options": "nosniff", "Content-Length": fs.statSync(full).size });
+      return fs.createReadStream(full).pipe(res);
+    }
     if (url.pathname.startsWith("/api/")) {
       const key = `${req.method} ${url.pathname}`;
       if (key !== "GET /api/ping" && req.headers["x-hub-token"] !== TOKEN) return send(res, 401, { error: "Token no válido: recarga la ventana del Hub" });
       if (req.method === "POST" && !(req.headers["content-type"] || "").startsWith("application/json")) return send(res, 415, { error: "Se esperaba JSON" });
       const handler = routes[key];
       if (!handler) return send(res, 404, { error: "Ruta desconocida" });
-      const body = req.method === "POST" ? await readBody(req) : {};
+      const body = req.method === "POST" ? await readBody(req, UPLOAD_ROUTES.has(key) ? UPLOAD_LIMIT : 1e6) : {};
       return send(res, 200, await handler(url.searchParams, body));
     }
     let file = url.pathname === "/" ? "index.html" : url.pathname.slice(1);
@@ -250,7 +307,7 @@ const server = http.createServer(async (req, res) => {
     if (!full.startsWith(UI_DIR) || !fs.existsSync(full) || fs.statSync(full).isDirectory()) return send(res, 404, "No encontrado", "text/plain; charset=utf-8");
     let content = fs.readFileSync(full);
     if (file === "index.html") content = content.toString("utf8").replace("__HUB_TOKEN__", TOKEN);
-    res.writeHead(200, { "Content-Type": MIME[path.extname(full)] || "application/octet-stream", "Cache-Control": "no-store", "Content-Security-Policy": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'", "X-Frame-Options": "DENY" });
+    res.writeHead(200, { "Content-Type": MIME[path.extname(full)] || "application/octet-stream", "Cache-Control": "no-store", "Content-Security-Policy": "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'", "X-Frame-Options": "DENY" });
     res.end(content);
   } catch (e) {
     send(res, e.status || 500, { error: e.message || String(e), kind: e.kind });

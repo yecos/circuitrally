@@ -1,53 +1,24 @@
-// Circuit Rally Hub — interfaz. Todo dato viene del servidor local; nada es decorativo.
-const TOKEN = document.querySelector('meta[name="hub-token"]').content;
-const $ = (s, el = document) => el.querySelector(s);
-const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const state = { dash: null, view: "panel", lastBehind: 0, polling: null, tasks: null };
-
-async function api(path, body) {
-  const res = await fetch(path, {
-    method: body === undefined ? "GET" : "POST",
-    headers: { "X-Hub-Token": TOKEN, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) { const e = new Error(data.error || `Error ${res.status}`); e.status = res.status; throw e; }
-  return data;
-}
-
-function toast(msg) {
-  const t = $("#toast");
-  t.textContent = msg;
-  t.classList.add("show");
-  clearTimeout(t._h);
-  t._h = setTimeout(() => t.classList.remove("show"), 2600);
-}
-
-function ago(iso) {
-  if (!iso) return "nunca";
-  const s = (Date.now() - new Date(iso)) / 1000;
-  if (s < 60) return "hace un momento";
-  if (s < 3600) return `hace ${Math.round(s / 60)} min`;
-  if (s < 86400) return `hace ${Math.round(s / 3600)} h`;
-  return new Date(iso).toLocaleString("es", { dateStyle: "medium", timeStyle: "short" });
-}
-const fmtDate = (iso) => (iso ? new Date(iso).toLocaleDateString("es", { day: "2-digit", month: "short" }) : "");
+// Circuit Rally Studio Hub — interfaz. Todo dato viene del servidor local; nada es decorativo.
+import { TOKEN, $, $$, esc, api, toast, ago, fmtDate, ask } from "./core.js";
+import { STUDIO_VIEWS, initStudio } from "./studio.js";
+const state = { dash: null, view: "estudio", lastBehind: 0, polling: null, tasks: null };
 
 // ---------- Navegación ----------
-function show(view) {
+const VIEW_ORDER = ["estudio", "gdd", "galeria", "assets", "panel", "actividad", "tareas", "asistentes", "godot", "config"];
+function show(view, arg) {
+  if (!document.getElementById(`view-${view}`)) view = "estudio";
   state.view = view;
   $$("#nav a").forEach((a) => a.classList.toggle("active", a.dataset.view === view));
   $$(".view").forEach((v) => v.classList.toggle("active", v.id === `view-${view}`));
   if (location.hash !== `#${view}`) history.replaceState(null, "", `#${view}`);
-  ({ panel: loadDashboard, actividad: loadActivity, tareas: loadTasks, asistentes: loadContext, godot: loadGodot, config: loadConfig }[view] || (() => {}))();
+  ({ panel: loadDashboard, actividad: loadActivity, tareas: loadTasks, asistentes: loadContext, godot: loadGodot, config: loadConfig, ...STUDIO_VIEWS }[view] || (() => {}))(arg);
 }
 $$("#nav a").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); show(a.dataset.view); }));
 document.addEventListener("keydown", (e) => {
+  if (e.key === "/" && !e.target.closest("input, textarea, select, dialog")) { e.preventDefault(); $("#globalSearch").focus(); return; }
   if (e.target.closest("input, textarea, select, dialog")) return;
-  const views = ["panel", "actividad", "tareas", "asistentes", "godot", "config"];
-  if (/^[1-6]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) show(views[Number(e.key) - 1]);
-  if (e.key === "r" && !e.ctrlKey && !e.metaKey) { loadDashboard(); toast("Estado actualizado"); }
+  if (/^[0-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) show(VIEW_ORDER[(Number(e.key) + 9) % 10]);
+  if (e.key === "r" && !e.ctrlKey && !e.metaKey) { show(state.view); toast("Datos actualizados"); }
   if (e.key === "g" && !e.ctrlKey && !e.metaKey) launch({ target: "game" });
 });
 
@@ -112,6 +83,7 @@ async function loadDashboard() {
   $("#codexState").textContent = d.tools.codex ? "Abre con INICIAR" : "No instalado";
   $$('[data-tool="claude"]').forEach((b) => (b.disabled = !d.tools.claude));
   $$('[data-tool="codex"]').forEach((b) => (b.disabled = !d.tools.codex));
+  window.dispatchEvent(new CustomEvent("hub:dashboard"));
   const busy = Boolean(d.op);
   $$("[data-op]").forEach((b) => (b.disabled = busy));
 }
@@ -183,7 +155,7 @@ function openDrawer(name) {
       $("#opResult").textContent = op.result?.message || "";
       $("#opResult").className = `result ${op.result?.ok ? "ok" : "bad"}`;
       loadDashboard();
-      if (state.view !== "panel") show(state.view);
+      show(state.view);
     }
   }, 700);
 }
@@ -208,24 +180,6 @@ async function launch(body) {
     const r = await api("/api/launch", body);
     toast(`Abriendo ${r.name || "Godot"}…`);
   } catch (e) { toast(e.message); }
-}
-
-// Diálogo genérico. Devuelve los valores o null si se cancela.
-function ask(title, fields, note = "") {
-  return new Promise((resolve) => {
-    const dlg = $("#dialog");
-    const form = $("#dialogForm");
-    form.innerHTML = `<h3>${esc(title)}</h3>${note ? `<p class="muted">${esc(note)}</p>` : ""}` +
-      fields.map((f) => `<label class="muted">${esc(f.label)}${f.type === "textarea" ? `<textarea name="${f.name}" ${f.required ? "required" : ""}></textarea>` : f.type === "select" ? `<select name="${f.name}">${f.options.map((o) => `<option value="${esc(o.value)}">${esc(o.label)}</option>`).join("")}</select>` : `<input name="${f.name}" ${f.required ? "required" : ""}>`}</label>`).join("") +
-      `<div class="row"><button class="primary" value="ok">Continuar</button><button value="cancel" formnovalidate>Cancelar</button></div>`;
-    dlg.onclose = () => {
-      if (dlg.returnValue !== "ok") return resolve(null);
-      resolve(Object.fromEntries(new FormData(form).entries()));
-    };
-    dlg.returnValue = "";
-    dlg.showModal();
-    form.querySelector("input, textarea")?.focus();
-  });
 }
 
 // ---------- Actividad ----------
@@ -367,6 +321,9 @@ $("#cloneForm").addEventListener("submit", async (e) => {
 $("#quitBtn").addEventListener("click", async () => { await api("/api/quit", {}).catch(() => {}); window.close(); });
 
 // ---------- Arranque ----------
-show(location.hash.slice(1) || "panel");
+initStudio({ show, launch, runOp, state });
+window.addEventListener("hashchange", () => { const v = location.hash.slice(1); if (v && v !== state.view) show(v); });
+loadDashboard();
+show(location.hash.slice(1) || "estudio");
 api("/api/op").then((r) => { if (r.current?.running) openDrawer(r.current.name); }).catch(() => {});
-setInterval(() => { if (state.view === "panel" && !document.hidden) loadDashboard(); }, 30000);
+setInterval(() => { if (!document.hidden) loadDashboard(); }, 30000);

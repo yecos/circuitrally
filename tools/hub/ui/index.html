@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="hub-token" content="__HUB_TOKEN__">
-  <title>Circuit Rally Hub</title>
+  <title>Circuit Rally Studio Hub</title>
   <link rel="icon" href="logo.svg">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -13,15 +13,21 @@
     <aside class="sidebar">
       <div class="brand">
         <img src="logo.svg" alt="">
-        <div><b>CIRCUIT RALLY</b><span>HUB</span></div>
+        <div><b>CIRCUIT RALLY</b><span>STUDIO HUB</span></div>
       </div>
       <nav id="nav">
-        <a data-view="panel" class="active" href="#panel"><i>01</i>Panel</a>
-        <a data-view="actividad" href="#actividad"><i>02</i>Actividad</a>
-        <a data-view="tareas" href="#tareas"><i>03</i>Tareas</a>
-        <a data-view="asistentes" href="#asistentes"><i>04</i>Asistentes</a>
-        <a data-view="godot" href="#godot"><i>05</i>Godot</a>
-        <a data-view="config" href="#config"><i>06</i>Configuración</a>
+        <span class="nav-group">Estudio</span>
+        <a data-view="estudio" class="active" href="#estudio"><i>01</i>Proyecto</a>
+        <a data-view="gdd" href="#gdd"><i>02</i>Game Design</a>
+        <a data-view="galeria" href="#galeria"><i>03</i>Galería</a>
+        <a data-view="assets" href="#assets"><i>04</i>Assets</a>
+        <span class="nav-group">Desarrollo</span>
+        <a data-view="panel" href="#panel"><i>05</i>Sincronización</a>
+        <a data-view="actividad" href="#actividad"><i>06</i>Actividad</a>
+        <a data-view="tareas" href="#tareas"><i>07</i>Tareas</a>
+        <a data-view="asistentes" href="#asistentes"><i>08</i>Asistentes</a>
+        <a data-view="godot" href="#godot"><i>09</i>Godot</a>
+        <a data-view="config" href="#config"><i>10</i>Configuración</a>
       </nav>
       <div class="sidebar-foot">
         <div id="newsBadge" class="news hidden"></div>
@@ -36,6 +42,9 @@
           <b id="devName">—</b>
           <span id="devDept" class="muted"></span>
         </div>
+        <form class="search" id="searchForm" role="search">
+          <input id="globalSearch" type="search" placeholder="Buscar en el proyecto  ( / )" autocomplete="off">
+        </form>
         <div class="chips">
           <span class="chip" id="chipGithub">GitHub —</span>
           <span class="chip" id="chipBranch">Rama —</span>
@@ -45,8 +54,89 @@
 
       <div id="alerts"></div>
 
+      <!-- ESTUDIO -->
+      <section class="view" id="view-estudio">
+        <div class="cover" id="cover"></div>
+        <div class="actions" id="studioQuick">
+          <button data-launch="game"><b>▶ Abrir juego</b><span>Escena principal en Godot</span></button>
+          <button data-launch="editor"><b>Abrir Godot</b><span>Editor del proyecto</span></button>
+          <button data-go="gdd"><b>Game Design Bible</b><span id="qGdd">—</span></button>
+          <button data-go="galeria"><b>Galería</b><span id="qGallery">—</span></button>
+          <button data-go="assets"><b>Assets</b><span id="qAssets">—</span></button>
+          <button data-op="publicar" class="accent"><b>Publicar avances</b><span>Guarda, comprueba y publica</span></button>
+        </div>
+        <div class="grid">
+          <div class="card"><h3>Estado del repositorio</h3><dl id="studioRepo"><dt>Cargando…</dt><dd></dd></dl></div>
+          <div class="card"><h3>Game Design Bible</h3><div id="studioGdd"></div></div>
+          <div class="card"><h3>Validación de datos</h3><div id="studioValidation" class="muted">Comprobando…</div></div>
+        </div>
+        <div class="card"><div class="view-head"><h3>Últimas imágenes</h3><button class="small ghost" data-go="galeria">Ver galería</button></div><div class="thumbs" id="studioImages"></div></div>
+        <div class="grid two">
+          <div class="card"><h3>Últimos modelos incorporados</h3><ul class="plain" id="studioModels"></ul></div>
+          <div class="card"><h3>Tareas prioritarias</h3><ul class="plain" id="studioTasks"><li class="muted">Cargando…</li></ul></div>
+        </div>
+        <div class="grid two">
+          <div class="card"><h3>Actividad reciente</h3><ul class="plain" id="studioActivity"></ul></div>
+          <div class="card"><h3>Versiones</h3><ul class="plain" id="studioVersions"></ul></div>
+        </div>
+      </section>
+
+      <!-- GAME DESIGN BIBLE -->
+      <section class="view" id="view-gdd">
+        <div class="view-head">
+          <h2>Game Design Bible</h2>
+          <div class="row"><input id="gddFilter" type="search" placeholder="Filtrar secciones"><button class="primary small" id="gddNew">Nueva sección</button></div>
+        </div>
+        <p class="muted">Documento vivo en <code>studio/gdd/</code>. Cada sección enlaza la documentación que ya existe en lugar de copiarla. Los cambios se publican con Sincronizar.</p>
+        <div class="split">
+          <nav class="toc" id="gddToc"></nav>
+          <article class="card doc" id="gddDoc"><p class="muted">Elige una sección.</p></article>
+        </div>
+      </section>
+
+      <!-- GALERÍA -->
+      <section class="view" id="view-galeria">
+        <div class="view-head">
+          <h2>Galería</h2>
+          <div class="row">
+            <select id="galKind"><option value="">Todos los tipos</option></select>
+            <select id="galState"><option value="">Todos los estados</option></select>
+            <select id="galCat"><option value="">Todas las categorías</option></select>
+            <input id="galText" type="search" placeholder="Filtrar">
+            <button class="small" id="galRegister">Registrar imagen del proyecto</button>
+          </div>
+        </div>
+        <p class="muted">Arrastra imágenes a esta vista para importarlas. Solo el tipo <b>captura</b> representa el juego implementado; conceptos, referencias y renders se marcan como tales. Los descartados no se borran.</p>
+        <div class="dropzone" id="galDrop">Suelta aquí imágenes PNG, JPEG, WebP o GIF</div>
+        <div class="gallery" id="galGrid"></div>
+      </section>
+
+      <!-- ASSETS -->
+      <section class="view" id="view-assets">
+        <div class="view-head">
+          <h2>Assets</h2>
+          <div class="row">
+            <select id="assetCat"><option value="">Todas las categorías</option></select>
+            <input id="assetText" type="search" placeholder="Filtrar">
+          </div>
+        </div>
+        <p class="muted">Catálogo generado leyendo <code>assets/</code>: geometría, materiales, LOD y dónde se usa cada modelo. Las fichas de <code>studio/assets/</code> solo añaden lo que no se puede deducir (estado, licencia, notas). Arrastra un <code>.glb</code> para importarlo.</p>
+        <div class="dropzone" id="assetDrop">Suelta aquí un modelo .glb</div>
+        <div class="split wide">
+          <div class="asset-list" id="assetList"></div>
+          <article class="card doc" id="assetDoc"><p class="muted">Elige un asset.</p></article>
+        </div>
+      </section>
+
+      <!-- BÚSQUEDA -->
+      <section class="view" id="view-buscar">
+        <h2>Búsqueda</h2>
+        <p class="muted" id="searchInfo"></p>
+        <div id="searchResults"></div>
+      </section>
+
       <!-- PANEL -->
-      <section class="view active" id="view-panel">
+      <section class="view" id="view-panel">
         <div class="hero">
           <div class="hero-text">
             <h1>CIRCUIT RALLY</h1>
@@ -169,6 +259,7 @@
   </div>
 
   <dialog id="dialog"><form method="dialog" id="dialogForm"></form></dialog>
+  <dialog id="sheet" class="sheet"><div id="sheetBody"></div></dialog>
   <div id="toast" class="toast"></div>
   <script src="app.js" type="module"></script>
 </body>

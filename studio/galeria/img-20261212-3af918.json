@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "titulo": "GT-R1 #07 Azul — imagen de referencia",
+  "descripcion": "Imagen de referencia a partir de la que se generó la malla del GT-R1 con Tripo H3.1.",
+  "fecha": "2026-12-11",
+  "herramienta": "Higgsfield",
+  "archivo": "assets/vehicles/gt_r1/reference.png",
+  "tipo": "concepto",
+  "categoria": "Vehículos",
+  "vehiculo": "GT-R1 #07 Azul",
+  "estado": "En revisión",
+  "observaciones": "Fecha: commit 1c5dbc4 que la incorporó. El coche sigue pendiente de revisión visual (GT_COLLECTION.md).",
+  "procedencia": "Generada con IA (Higgsfield); ver assets/vehicles/GT_COLLECTION.md",
+  "licencia": "Pendiente de revisión según los términos del proveedor",
+  "id": "img-20261212-3af918"
+}

@@ -74,3 +74,24 @@ test("la configuración valida las rutas", async () => {
   const ok = await request("/api/config", { method: "POST", headers: { "X-Hub-Token": token, "Content-Type": "application/json" }, body: JSON.stringify({ fetchMinutes: 10 }) });
   assert.equal(JSON.parse(ok.body).fetchMinutes, 10);
 });
+
+test("/media exige el token y solo sirve imágenes y modelos del proyecto", async () => {
+  const img = "assets/vehicles/gt_r1/reference.png";
+  assert.equal((await request(`/media?path=${encodeURIComponent(img)}`)).status, 401);
+  const ok = await request(`/media?path=${encodeURIComponent(img)}&t=${token}`);
+  assert.equal(ok.status, 200);
+  assert.equal(ok.headers["content-type"], "image/png");
+  assert.match(ok.headers["content-security-policy"], /sandbox/);
+  assert.equal((await request(`/media?path=project.godot&t=${token}`)).status, 404);
+  assert.equal((await request(`/media?path=${encodeURIComponent("../../etc/passwd")}&t=${token}`)).status, 400);
+  assert.equal((await request(`/media?path=${encodeURIComponent(".git/config")}&t=${token}`)).status, 400);
+});
+
+test("la API del estudio no sirve documentos fuera del proyecto", async () => {
+  const h = { "X-Hub-Token": token };
+  assert.equal((await request(`/api/studio/doc?path=${encodeURIComponent("../README.md")}`, { headers: h })).status, 400);
+  assert.equal((await request(`/api/studio/doc?path=project.godot`, { headers: h })).status, 404);
+  const doc = await request(`/api/studio/doc?path=README.md`, { headers: h });
+  assert.equal(doc.status, 200);
+  assert.match(JSON.parse(doc.body).text, /Circuit Rally/i);
+});

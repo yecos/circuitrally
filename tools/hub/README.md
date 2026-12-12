@@ -1,4 +1,4 @@
-# Circuit Rally Hub
+# Circuit Rally Studio Hub
 
 Launcher del proyecto para Linux y Windows: abrir el juego y Godot, actualizar, publicar y sincronizar con una acción, ver la actividad de los dos desarrolladores, las tareas y el contexto compartido de los asistentes.
 
@@ -36,10 +36,23 @@ Datos fuera del repositorio:
 - Configuración personal: `~/.config/circuitrally-hub/config.json` o `%APPDATA%\circuitrally-hub\config.json` (carpeta del proyecto, Godot, Blender, frecuencia de comprobación).
 - Estado, registros del juego y respaldos de esta copia: `.git/circuitrally-hub/` y `refs/respaldos/…`.
 
+## Studio Core
+Vistas *Proyecto*, *Game Design*, *Galería* y *Assets*, y el buscador de la barra superior (`/`). Código en `lib/studio/` (servidor) y `ui/studio.js` (interfaz). Los datos viven en `studio/` (ver `studio/README.md`); el catálogo de assets se calcula leyendo `assets/` y solo guarda en `studio/assets/` lo que no se puede deducir. Nada se publica solo: los cambios se suben con Sincronizar.
+
+| Ruta | Qué hace |
+| --- | --- |
+| `GET /api/studio/overview` | Resumen del panel del proyecto |
+| `GET /api/studio/search?q=` | Búsqueda global |
+| `GET /api/studio/validate` | Errores y avisos de los datos de `studio/` |
+| `GET/POST /api/studio/gdd…` | Secciones, versiones anteriores y guardado |
+| `GET/POST /api/studio/gallery…` | Fichas e importación de imágenes |
+| `GET/POST /api/studio/assets…` | Catálogo, historial, fichas e importación de GLB |
+| `GET /media?path=&t=` | Imagen o modelo del proyecto (token en la URL porque `<img>` no envía cabeceras) |
+
 ## Seguridad
 - Solo escucha en 127.0.0.1. Exige el Host exacto (contra DNS rebinding), un token aleatorio por sesión y peticiones JSON, así que ninguna web puede ordenar operaciones.
 - No guarda tokens ni contraseñas: Git y gh usan la sesión del sistema.
 - Nunca ejecuta force push, `reset --hard`, `clean` ni `checkout --` sobre trabajo existente. Las pruebas de `test/sync.test.mjs` simulan dos desarrolladores con conflictos de texto y binarios, publicaciones simultáneas, operaciones a medias y bloqueos.
 
 ## Atajos
-`1`–`6` cambian de sección, `r` refresca el estado y `g` abre el juego.
+`1`–`9` y `0` cambian de sección, `/` va al buscador, `r` refresca la vista y `g` abre el juego.

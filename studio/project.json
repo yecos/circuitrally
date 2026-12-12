@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "nombre": "Circuit Rally",
+  "subtitulo": "",
+  "genero": "Carreras 3D",
+  "motor": "Godot 4.7.2",
+  "estado": "Juego jugable: carrera de tres vueltas en el circuito principal. En desarrollo: Valle Andino Rally.",
+  "portada": "assets/vehicles/gt_r1/reference.png",
+  "portadaNota": "Imagen de referencia del GT-R1 generada con IA (Higgsfield). No es una captura del juego.",
+  "identidad": {
+    "nota": "Identidad visual pendiente de definir (ART-01, #7)."
+  }
+}
