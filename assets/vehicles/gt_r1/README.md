@@ -1,0 +1,2 @@
+# GT-R1 #07 — candidate visual asset
+Original AI-generated design, reference generated in Higgsfield, mesh Tripo H3.1, segmentation Tripo Segment, local Blender cleanup. Forward -Z, 4.46m length; four named wheel pivots. Livery is baked in textures; BodyPaint/BodyDark/Accent recolor contract is not yet implemented. Not a replacement for production vehicle. Visual review, license review and performance measurement pending. LODs are discrete alternatives, not automatic switching.

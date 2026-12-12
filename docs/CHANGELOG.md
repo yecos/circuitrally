@@ -18,6 +18,7 @@
 - Comprobaciones de recursos, arquitectura y propiedad de archivos.
 - Comandos `rally` para el flujo de trabajo.
 - Escenas Art Studio y Gameplay Lab.
+- Cuatro coches GT (gt_r1 a gt_r4) en la parrilla, con tres niveles de detalle según la distancia y faros proyectados. Solo cambia el aspecto: la física no se toca.
 
 ## v7.2
 - Base importada: Hermes Racing Runtime v7.2, commit eb683bd.
