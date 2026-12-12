@@ -34,9 +34,21 @@ extends CharacterBody3D
 @export var max_steer_high_speed_deg: float = 5.0
 @export var aero_drag_coefficient_area: float = 0.72
 @export var rolling_resistance_coefficient: float = 0.016
-@export var stability_assist: float = 0.36
-@export var max_controlled_slip_deg: float = 25.0
+@export var stability_assist: float = 0.24
+@export var max_controlled_slip_deg: float = 32.0
 @export var spin_recovery_strength: float = 15.0
+## 0 = tope de derrape fijo. Más alto = el límite de ángulo empieza a actuar antes y de forma progresiva.
+@export_range(0.0, 0.8) var slip_limit_softness: float = 0.35
+## 0 = el giro se recorta en seco al llegar a su límite. Más alto = se reconduce suavemente (1/s).
+@export var yaw_cap_smoothing: float = 14.0
+## Asistencia de derrape (1/s). 0 = desactivada. Con gas y ya derrapando, acerca el ángulo
+## al que pide el volante: hacia la curva = drift_max_slip_deg, contravolante = drift_min_slip_deg.
+@export var drift_assist_strength: float = 5.0
+@export var drift_min_slip_deg: float = 10.0
+@export var drift_max_slip_deg: float = 28.0
+## Ángulo a partir del cual se considera que el coche ya está derrapando.
+@export var drift_entry_slip_deg: float = 7.0
+@export var drift_min_speed_mps: float = 9.0
 @export var surface_grip_offroad: float = 0.58
 
 @export_group("Collision Physics")
@@ -494,11 +506,20 @@ func _step_vehicle_dynamics(delta: float, boost: bool) -> void:
 		)
 		var physical_yaw_cap := surface_mu * GRAVITY_ACCEL / planar_speed * 1.48 + 0.10
 		physical_yaw_cap = minf(physical_yaw_cap, deg_to_rad(65.0))
-		yaw_rate = clampf(yaw_rate, -physical_yaw_cap, physical_yaw_cap)
+		var capped_yaw := clampf(yaw_rate, -physical_yaw_cap, physical_yaw_cap)
+		if yaw_cap_smoothing > 0.0:
+			yaw_rate = lerpf(yaw_rate, capped_yaw, 1.0 - exp(-yaw_cap_smoothing * delta))
+		else:
+			yaw_rate = capped_yaw
 
 		var max_lateral_speed := tan(deg_to_rad(max_controlled_slip_deg)) * maxf(5.0, absf(longitudinal_speed))
-		if absf(lateral_speed_body) > max_lateral_speed:
-			var target_lateral := signf(lateral_speed_body) * max_lateral_speed
+		# Con suavidad, el límite empieza antes y crece de forma progresiva en lugar de actuar como un muro.
+		var soft_lateral_start := max_lateral_speed * (1.0 - clampf(slip_limit_softness, 0.0, 0.8))
+		if absf(lateral_speed_body) > soft_lateral_start:
+			var target_lateral := signf(lateral_speed_body) * soft_lateral_start
+			var limit_weight := 1.0
+			if slip_limit_softness > 0.0:
+				limit_weight = smoothstep(soft_lateral_start, max_lateral_speed, absf(lateral_speed_body))
 			var countersteer_recovery := (
 				absf(steering_angle) > deg_to_rad(1.0)
 				and absf(yaw_rate) > deg_to_rad(3.0)
@@ -508,8 +529,10 @@ func _step_vehicle_dynamics(delta: float, boost: bool) -> void:
 			lateral_speed_body = lerpf(
 				lateral_speed_body,
 				target_lateral,
-				1.0 - exp(-recovery_strength * delta)
+				1.0 - exp(-recovery_strength * limit_weight * delta)
 			)
+
+		_apply_drift_assist(delta)
 
 	# Aerodynamic / chassis yaw damping grows with speed.
 	var physical_slip_damping := smoothstep(4.0, 20.0, absf(vehicle_slip_angle_deg))
@@ -578,6 +601,24 @@ func _step_reverse_dynamics(delta: float, steering_angle: float, surface_mu: flo
 	front_slip_angle_deg = 0.0
 	rear_slip_angle_deg = 0.0
 	vehicle_slip_angle_deg = 0.0
+
+## Mantiene un derrape ya iniciado cerca del ángulo que pide el volante, de forma progresiva.
+## Solo actúa con gas: al soltar el acelerador el coche sale del derrape con la física normal.
+func _apply_drift_assist(delta: float) -> void:
+	if drift_assist_strength <= 0.0 or throttle_input < 0.25:
+		return
+	var forward_speed := absf(longitudinal_speed)
+	if longitudinal_speed < drift_min_speed_mps:
+		return
+	var slip_deg := absf(rad_to_deg(atan2(lateral_speed_body, maxf(1.0, forward_speed))))
+	if slip_deg < drift_entry_slip_deg or absf(yaw_rate) < deg_to_rad(2.0):
+		return
+	# +1 = volante hacia la curva, -1 = contravolante a fondo.
+	var steer_into := clampf(steering_input * signf(yaw_rate), -1.0, 1.0)
+	var target_deg := lerpf(drift_min_slip_deg, drift_max_slip_deg, (steer_into + 1.0) * 0.5)
+	var target_lateral := signf(lateral_speed_body) * tan(deg_to_rad(target_deg)) * forward_speed
+	var weight := smoothstep(0.25, 0.75, throttle_input) * smoothstep(drift_entry_slip_deg, drift_entry_slip_deg + 6.0, slip_deg)
+	lateral_speed_body = lerpf(lateral_speed_body, target_lateral, 1.0 - exp(-drift_assist_strength * weight * delta))
 
 func _drivetrain_force(boost: bool) -> float:
 	if current_gear <= 0 or is_shifting and not _shift_committed:
