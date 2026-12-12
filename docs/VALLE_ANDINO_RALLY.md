@@ -8,7 +8,7 @@ Primer escenario principal de Circuit Rally: una ruta de montaña de punto a pun
 | --- | --- | --- | --- |
 | F1 Auditoría y diseño técnico | #39 | yecos (integración) | Este documento |
 | F2 Datos del trazado y ruta 3D de 25 km | #40 | yecos (integración) | Hecha: recorrible con la física actual |
-| F3 Terreno adaptado a la carretera | #41 | yecos (integración) | Pendiente. Hoy: terreno provisional continuo |
+| F3 Terreno adaptado a la carretera | #41 | yecos (integración) | Hecha: `RallyTerrain`, compartido por física y mallas |
 | F4A Mallas de carretera y terreno por segmento | #42 | yecos (arte) | Pendiente |
 | F4B Colisiones y barreras de la ruta abierta | #43 | niyes112 (jugabilidad) | Pendiente |
 | F5 Streaming de segmentos | #44 | integración | Pendiente |
@@ -150,7 +150,7 @@ Base auditada: `integration/ci-y-linea-base` (c06240c), que reúne la arquitectu
 - `TrackSpline` usa `fposmod` en todas las consultas por fracción: una ruta abierta uniría meta y salida. `RallyRoute` lo resuelve sin tocar `gameplay/`.
 - `Curve3D.get_closest_offset()` recorre todos los puntos: en 25 km serían ~56.000 por consulta, varias veces por coche y fotograma. `RallyRouteData` usa una rejilla espacial de 32 m.
 - `TrackVisuals3D` y `TrackBarriers3D` construyen la pista entera al recibir `track_rebuilt`. Con 25 km no es viable: F4 y F5 construirán por segmentos. **Por eso `RallyRoute` no se monta con `TrackAssembly`.**
-- `TerrainProfile` es una función global del circuito cerrado (alturas de ±2 m alrededor del origen). La ruta tiene su propio terreno (provisional hasta F3).
+- `TerrainProfile` es una función global del circuito cerrado (alturas de ±2 m alrededor del origen). La ruta tiene su propio terreno, `RallyTerrain`.
 
 **Necesidades de jugabilidad** (#50, de niyes112):
 
@@ -163,16 +163,40 @@ Base auditada: `integration/ci-y-linea-base` (c06240c), que reúne la arquitectu
 
 ## Fases siguientes
 
-### F3 — Terreno (#41)
+### F3 — Terreno (#41) — hecha
 
-Función de altura determinista en `core/track_data/` (semilla `seed` del diseño) compartida por física y mallas:
+`RallyTerrain` (`core/track_data/rally/rally_terrain.gd`) da la altura del suelo en cualquier punto (x, z). Es una función pura: misma semilla (`seed` del diseño), mismo terreno en Linux y Windows. La usan la física, a través de `RallyRoute.get_drivable_surface_height()`, y las mallas de F4. Se construye junto con la ruta en ~0,5 s.
 
-- Relieve base: montañas y valles con ruido fractal escalado por bioma.
-- La carretera tiene prioridad: dentro de la plataforma (ancho + arcén) el terreno es la calzada; fuera, una transición con taludes de desmonte o terraplén según el lado; más allá, el relieve.
-- Reservas: bajo puentes, un cauce (río o quebrada) a al menos 7 m bajo el tablero; en túneles, el relieve por encima de la bóveda.
-- Plataformas llanas para el pueblo y las fincas.
+Capas, de abajo arriba:
 
-Hasta entonces, `blended_road_height()` interpola las alturas de los tramos cercanos. Es continua: un coche fuera de pista entre dos patas de horquilla no salta (máximo medido: 0,4 m por fotograma a 160 km/h).
+1. **Relieve natural.** Un campo base que suaviza las altitudes de la ruta (celdas de 128 m), ruido fractal con amplitud por bioma y montañas con crestas (`FRACTAL_RIDGED`) que crecen al alejarse de la carretera, de 70 a 700 m. Amplitudes en `terrain.biomes` del diseño: pueblo ±4 m; cafetal ±30 m con montañas de 160 m; Cóndor ±45 y 380 m; páramo ±35 y 260 m; cañón ±50 y 320 m; bosque ±35 y 220 m.
+2. **Ríos y quebradas.** Uno bajo cada puente: Quebrada La Honda (8 m), Río del Abismo (22 m) y Quebrada Esmeralda (10 m). Se trazan con meandros hasta 900 m a cada lado y se detienen antes de acercarse a otro tramo de carretera. El cauce baja 2,5 cm por metro. `water_level_at()` da el nivel del agua para las mallas.
+3. **La carretera manda.** Dentro de la plataforma (calzada + arcén de 1,2 m) el terreno es la calzada, con su peralte y la misma superficie que pisa el coche. Fuera, taludes de pendiente limitada hasta el relieve: desmonte 1:1 y terraplén 1:1,5. Donde el diseño marca `wall_*`, el desmonte es de 6:1 (muro de contención). Donde marca `cliff_*` o `guard_*`, el terraplén es de 2,5:1 (escollera o precipicio). Bajo los puentes queda al menos 9 m de vacío; sobre los túneles, 14 m de montaña. Hay nueve plataformas llanas para el parque de asistencia, la iglesia, la plaza, casas, dos fincas cafeteras, dos miradores y el parque cerrado de meta (`terrain.platforms`).
+
+Las restricciones de todos los tramos a menos de 110 m se combinan con máximo y mínimo y se relajan con la distancia. Por eso el terreno es continuo también entre las patas de una escalera de horquillas, donde dos carreteras compiten por el mismo talud. Cuando los taludes de dos tramos no caben en el espacio disponible (un 1 % de los puntos medidos), `sample()` devuelve `conflict = true` con los límites `lo` y `hi`. Ahí F4 debe construir un muro; la carretera más cercana tiene prioridad y, en los 2 m junto a cualquier borde, el terreno converge a esa calzada.
+
+Comprobaciones (`RallyTerrainChecks`, en la prueba `rally_terrain_smoke` y en `tools/dev/rally_terrain_report.gd`):
+
+| Comprobación | Resultado |
+| --- | --- |
+| Terreno = calzada en el centro y a ±(borde − 0,3 m), cada 10 m | 7.296 puntos, diferencia máxima 2,4 cm |
+| Escalón al salir de la calzada, a la altura del coche | 3,4 cm |
+| Saltos fuera de zonas de muro (perfiles de ±150 m cada 50 m, medidos a 5 mm) | 0 |
+| Vacío bajo los puentes | 9,2 m como mínimo |
+| Montaña sobre los túneles | 14,0 m como mínimo |
+| Plataformas que invaden una calzada (con sitio para el talud) | 0 |
+| Relieve total del mapa | 976 m |
+| Consulta `height_at()` | ~88 µs en GDScript |
+
+Recorrido completo con el terreno real: a 30 m/s, igual que antes (16:57, sin salidas). A 48 m/s, el coche sale de la calzada 488 s y el mayor cambio de altura es de 0,5 m por fotograma, sin saltos.
+
+Para ver el relieve:
+
+    godot --headless --path . --script tools/dev/rally_terrain_report.gd -- res://core/track_data/rally/valle_andino.json /tmp/terreno
+
+Escribe `terrain_overview.png` y detalles de la escalera de horquillas, el Río del Abismo y un túnel, con relieve sombreado. Tarda alrededor de un minuto.
+
+**Límites conocidos.** El coche no tiene gravedad (#50): si sale de la calzada junto a un muro o un precipicio, su altura sigue al terreno al instante. Las barreras de F4B evitan llegar ahí. A ~88 µs por consulta, una malla de 500 × 300 m con celdas de 4 m necesita ~0,8 s: F5 la construirá en un hilo y podrá guardar las alturas en caché.
 
 ### F4 — Mallas, superficies y colisiones (#42, #43)
 
@@ -224,5 +248,6 @@ Integrar los cuatro GT de PR #51 conservando pivotes, materiales y LOD. Ajustes 
 ## Pruebas
 
 - `tests/integration/rally_route_smoke.gd`: longitud 3D y de cada sector (±1 m), Curve3D como medida independiente, altitudes, curvas, horquillas, anchos, eventos, 50 segmentos contiguos, determinismo, consultas de `RallyRoute` cada 25 m (distancia, en pista, altura de calzada), ruta abierta sin vuelta, y dos conducciones con la física actual: horquillas del km 8,6 en subida y descenso del km 17,1.
+- `tests/integration/rally_terrain_smoke.gd`: todas las comprobaciones de `RallyTerrainChecks`, relieve de más de 500 m, determinismo del terreno, misma altura para la física y para el terreno lejos de la calzada, y escalón menor de 5 cm al salir de ella. Tarda unos 45 s.
 - `tools/dev/rally_full_drive.gd`: los 25 km completos. No está en CI porque dura ~12 s con `--fixed-fps` y depende del ajuste del piloto automático; ejecutarla al cambiar el diseño.
 - El circuito cerrado no cambia: no se ha modificado ningún archivo existente salvo la documentación. Godot exporta el diseño `.json` sin configuración adicional.

@@ -17,12 +17,11 @@ extends TrackSpline
 const DEFAULT_DESIGN := "res://core/track_data/rally/valle_andino.json"
 ## Arcén transitable a cada lado de la calzada, en metros.
 const SHOULDER := 1.2
-## Transición hasta el terreno provisional, en metros.
-const TERRAIN_BLEND := 10.0
 
 @export_file("*.json") var design_path: String = DEFAULT_DESIGN
 
 var data: RallyRouteData
+var terrain: RallyTerrain
 var design: Dictionary = {}
 var build_errors: Array[String] = []
 
@@ -51,11 +50,12 @@ func load_route(path: String) -> bool:
 	if data == null:
 		push_error("RallyRoute: no se pudo construir %s: %s" % [path, build_errors])
 		return false
+	terrain = RallyTerrain.create(data, design)
 	active_layout = data.route_id
 	road_half_width = data.sectors[0].default_width * 0.5
 	curb_width = SHOULDER
 	runoff_width = 0.0
-	terrain_blend_width = TERRAIN_BLEND
+	terrain_blend_width = 0.0
 	_recent.clear()
 	_build_curve()
 	track_rebuilt.emit()
@@ -144,11 +144,10 @@ func _road_height(local_position: Vector3, distance: float) -> float:
 	var flat_len := Vector2(right.x, right.z).length()
 	return (f.point as Vector3).y + (right.y / maxf(0.001, flat_len)) * lateral
 
-## Terreno provisional hasta RALLY-03: superficie continua que interpola las
-## alturas de los tramos de carretera cercanos. Determinista.
-func provisional_terrain_height(world_position: Vector3, _distance: float = -1.0) -> float:
+## Altura del terreno (RallyTerrain) bajo una posición, en coordenadas del mundo.
+func terrain_height(world_position: Vector3) -> float:
 	var local := to_local(world_position)
-	return to_global(Vector3(local.x, data.blended_road_height(local.x, local.z), local.z)).y
+	return to_global(Vector3(local.x, terrain.height_at(local.x, local.z), local.z)).y
 
 # --- Interfaz de TrackSpline ---------------------------------------------------
 
@@ -251,9 +250,8 @@ func get_drivable_surface_height(world_position: Vector3) -> float:
 	var edge := float(f.width) * 0.5 + SHOULDER
 	if lateral <= edge:
 		return road
-	var terrain := provisional_terrain_height(world_position, d)
-	var blend := smoothstep(edge, edge + TERRAIN_BLEND, lateral)
-	return lerpf(road, terrain, blend)
+	# Fuera de la calzada, el terreno. Coincide con ella en el borde.
+	return terrain_height(world_position)
 
 func pit_merge_at_ratio(_ratio: float) -> float:
 	return 0.0

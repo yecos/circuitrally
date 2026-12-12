@@ -322,5 +322,38 @@
 	],
 	"runout": {
 		"elements": [["S", 120, {"w": 9.0, "flags": ["spectators"]}], ["R", 60, 40, {"w": 9.0}], ["S", 160, {"w": 10.0}]]
+	},
+	"terrain": {
+		"influence_radius": 110.0,
+		"fill_ratio": 0.67,
+		"cut_ratio": 1.0,
+		"wall_ratio": 6.0,
+		"cliff_ratio": 2.5,
+		"bridge_clearance": 9.0,
+		"tunnel_cover": 14.0,
+		"biomes": {
+			"andean_town": {"relief": 4.0, "mountain": 60.0},
+			"coffee_hills": {"relief": 30.0, "mountain": 160.0},
+			"andean_slopes": {"relief": 45.0, "mountain": 380.0},
+			"paramo": {"relief": 35.0, "mountain": 260.0},
+			"canyon": {"relief": 50.0, "mountain": 320.0},
+			"cloud_forest": {"relief": 35.0, "mountain": 220.0}
+		},
+		"rivers": [
+			{"kind": "quebrada", "name": "Quebrada La Honda", "width": 8.0},
+			{"kind": "rio", "name": "Río del Abismo", "width": 22.0, "depth": 3.0},
+			{"kind": "quebrada", "name": "Quebrada Esmeralda", "width": 10.0}
+		],
+		"platforms": [
+			[10, -1, 3, 60, 30, "parque_asistencia_salida"],
+			[300, 1, 2, 40, 25, "iglesia"],
+			[450, -1, 2, 60, 40, "plaza_principal"],
+			[1100, -1, 3, 50, 30, "casas_salida_pueblo"],
+			[5200, 1, 4, 70, 45, "finca_cafetera_1"],
+			[6600, -1, 4, 60, 40, "finca_cafetera_2"],
+			[8600, 1, 3, 36, 14, "mirador_condor"],
+			[15000, 1, 2, 30, 18, "mirador_cumbre"],
+			[24950, 1, 3, 80, 30, "parque_cerrado_meta"]
+		]
 	}
 }
