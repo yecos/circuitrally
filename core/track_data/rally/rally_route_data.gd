@@ -253,30 +253,6 @@ func samples_near(x: float, z: float, radius: float) -> PackedInt32Array:
 					result.append(i)
 	return result
 
-## Altura continua del suelo lejos de la calzada: media ponderada por la
-## distancia en planta de las muestras de carretera cercanas. Sin saltos al pasar
-## entre dos tramos (por ejemplo, entre patas de una escalera de horquillas).
-## Provisional hasta el terreno de RALLY-03.
-func blended_road_height(x: float, z: float, radius: float = 70.0) -> float:
-	var near := samples_near(x, z, radius)
-	if near.is_empty():
-		var i := _closest_sample(Vector3(x, 0.0, z), -1.0)
-		return positions[i].y
-	var total := 0.0
-	var weight := 0.0
-	for i in near:
-		var p := positions[i]
-		var d2 := (p.x - x) * (p.x - x) + (p.z - z) * (p.z - z)
-		var w := 1.0 / (d2 + 4.0)
-		total += p.y * w
-		weight += w
-	var blended := total / weight
-	if near.size() < 4:
-		var i := _closest_sample(Vector3(x, blended, z), -1.0)
-		var far := sqrt((positions[i].x - x) * (positions[i].x - x) + (positions[i].z - z) * (positions[i].z - z))
-		return lerpf(blended, positions[i].y, clampf(far / radius, 0.0, 1.0))
-	return blended
-
 ## Desplazamiento lateral con signo (positivo a la derecha) respecto al eje.
 func lateral_offset(world_position: Vector3, distance: float) -> float:
 	var f := sample_at(distance)
