@@ -14,6 +14,10 @@ var weather: WeatherController
 var lighting: LightingRig3D
 var weather_effects: WeatherEffects3D
 var trackside: TracksideBuilder3D
+var _closing: bool = false
+
+## Tiempo que el servidor de audio necesita para liberar los generadores de sonido.
+const CLOSE_AUDIO_RELEASE_SEC := 0.1
 
 var current_time_preset: String:
 	get: return weather.state.time_preset
@@ -21,6 +25,7 @@ var rain_intensity: float:
 	get: return weather.state.rain_intensity
 
 func _ready() -> void:
+	get_tree().auto_accept_quit = false
 	InputActions.register_defaults()
 	_build_environment()
 	_build_track()
@@ -39,6 +44,21 @@ func _process(_delta: float) -> void:
 		weather.cycle_time_of_day()
 	if Input.is_action_just_pressed("toggle_rain"):
 		weather.set_rain_enabled(weather.state.rain_target < 0.5)
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		close_game()
+
+## Cierra el juego sin dejar sonidos sin liberar (#31). El servidor de audio libera
+## los AudioStreamGeneratorPlayback desde su hilo un poco después de borrar el nodo;
+## si Godot sale antes, quedan como instancias perdidas al cerrar.
+func close_game() -> void:
+	if _closing:
+		return
+	_closing = true
+	var tree := get_tree()
+	queue_free()
+	tree.create_timer(CLOSE_AUDIO_RELEASE_SEC, true, false, true).timeout.connect(tree.quit)
 
 func set_time_of_day(preset: String) -> bool:
 	return weather.set_time_of_day(preset)
