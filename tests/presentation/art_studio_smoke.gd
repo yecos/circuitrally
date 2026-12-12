@@ -36,6 +36,4 @@ func _init() -> void:
 	assert(studio.last_measure.frames > 0, "Performance measure is empty")
 	print("HGE_ART_STUDIO_OK")
 	studio.queue_free()
-	await process_frame
-	await process_frame
-	quit(0)
+	CleanExit.quit(self)
