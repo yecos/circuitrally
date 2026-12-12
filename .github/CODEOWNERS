@@ -18,15 +18,3 @@
 /tests/gameplay/                    @niyes112
 /scenes/development/gameplay_lab*   @niyes112
 /docs/GAME_DESIGN.md                @niyes112
-
-# Archivos anteriores a la separación en módulos
-/scripts/asset_library.gd*          @yecos
-/scripts/engine_audio.gd*           @yecos
-/scripts/race_camera.gd*            @yecos
-/scripts/race_car_visual.gd*        @yecos
-/scripts/replay_manager.gd*         @yecos
-/scripts/storm_audio.gd*            @yecos
-/scripts/vehicle_fx_audio.gd*       @yecos
-/scripts/world_materials.gd*        @yecos
-/scripts/ai_racer.gd*               @niyes112
-/scripts/arcade_car.gd*             @niyes112

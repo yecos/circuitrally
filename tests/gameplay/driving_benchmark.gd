@@ -1,6 +1,6 @@
 extends SceneTree
 
-const CarScript = preload("res://scripts/arcade_car.gd")
+const CarScript = preload("res://gameplay/vehicles/arcade_car.gd")
 
 func _init() -> void:
 	var dt: float = 1.0 / 120.0
