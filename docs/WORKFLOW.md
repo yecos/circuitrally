@@ -7,7 +7,7 @@ Los comandos están descritos en `AGENTS.md`. En Windows, sustituye `rally.sh` p
 3. **Desarrollar.** `scripts/dev/rally.sh desarrollar 12 audio/yecos/sonido-motor` crea la rama desde `origin/main`. Haz commits pequeños y solo con archivos de la tarea.
 4. **Revisar.** `scripts/dev/rally.sh revisar`, más una comprobación visual en Godot si el cambio se ve o se oye.
 5. **Finalizar.** Actualiza `docs/CHANGELOG.md` y ejecuta `scripts/dev/rally.sh finalizar 12 cuerpo.md`.
-6. **Fusionar.** Lo hace una persona, con la aprobación del otro desarrollador y la CI correcta.
+6. **Fusionar.** Cuando la CI está en verde, quien abrió el PR lo fusiona. No hace falta la aprobación del otro desarrollador, salvo si el PR toca archivos de su departamento (`Coordinación: #N`).
 
 ## Estados del tablero
 | Estado | Significado |

@@ -16,7 +16,7 @@ Uso: rally COMANDO
   desarrollar ISSUE RAMA [--worktree]
                                    Comprueba la tarea y crea la rama (o un worktree) desde origin/main
   revisar                          Propiedad, recursos, arquitectura y pruebas del departamento
-  finalizar ISSUE CUERPO.md        Publica la rama y abre el PR con revisión del otro desarrollador
+  finalizar ISSUE CUERPO.md        Publica la rama y abre el PR (avisa al otro desarrollador)
   estado                           Avance de ambos departamentos
   integrar PR [PR...]              Fusiona los PR en una copia temporal y ejecuta todas las pruebas
   art-studio | gameplay-lab        Abre la escena de desarrollo
@@ -124,7 +124,7 @@ finalizar() {
       --title "$(gh issue view "$issue" -R $REPO --json title --jq .title)"
   fi
   set_status "$issue" "Review"
-  echo "Falta la revisión de $other. No fusiones tu propio PR sin ella."
+  echo "Fusiónalo cuando la CI pase. Si toca archivos de $other, espera antes su revisión."
 }
 
 estado() {
