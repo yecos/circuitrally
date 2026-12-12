@@ -470,6 +470,14 @@ func _spawn_safe_trackside_asset(
 	if track == null:
 		return null
 
+	# Validate the position before instancing: a rejected prop must never leave an
+	# orphan node (and its GLB resources) behind on every trackside rebuild.
+	var frame := track.get_world_transform_at_ratio(ratio)
+	var barrier_offset := track.get_barrier_offset(side, ratio)
+	var prop_offset := barrier_offset + extra_clearance
+	if track.trackside_offset_conflicts(ratio, side, prop_offset):
+		return null
+
 	var asset := AssetLibrary3D.instantiate_asset(asset_name)
 	if asset == null:
 		return null
@@ -477,11 +485,6 @@ func _spawn_safe_trackside_asset(
 	if asset_name.begins_with("tree_"):
 		AssetLibrary3D.style_tree(asset, visual_variant)
 
-	var frame := track.get_world_transform_at_ratio(ratio)
-	var barrier_offset := track.get_barrier_offset(side, ratio)
-	var prop_offset := barrier_offset + extra_clearance
-	if track.trackside_offset_conflicts(ratio, side, prop_offset):
-		return null
 	var target := frame.origin + frame.basis.x * side * prop_offset
 	target.y = TerrainBuilder3D.height_at(target.x, target.z)
 
