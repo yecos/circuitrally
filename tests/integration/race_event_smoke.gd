@@ -100,6 +100,7 @@ func _init() -> void:
 		frame.origin += Vector3.UP * player.ride_height
 		player.global_transform = frame
 		player.speed_kmh = 105.0 + float(i % 12)
+		player.publish_state()
 		replay._record_frame()
 
 	replay.start_replay()
@@ -116,10 +117,12 @@ func _init() -> void:
 	assert(not player.input_enabled, "Replay leaked manual control into pre-race grid state")
 
 	# Wet-weather rear lights remain visible even without brake input.
-	player.set_environment_visuals(1.0, 0.0)
+	var presenter := player.get_node("VehiclePresenter") as VehiclePresenter3D
+	presenter.set_environment_visuals(1.0, 0.0)
 	player.brake_input = 0.0
-	player._update_visuals(0.016)
-	assert(player._brake_light_material.emission_energy_multiplier > 1.0, "Wet-weather rear visibility light missing")
+	player.publish_state()
+	presenter._update_visuals(0.016)
+	assert(presenter._brake_light_material.emission_energy_multiplier > 1.0, "Wet-weather rear visibility light missing")
 
 	print(
 		"HGE_RACE_EVENT_OK phase=", race_snapshot.race_phase,

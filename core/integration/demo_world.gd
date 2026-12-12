@@ -400,9 +400,7 @@ func _apply_visual_state() -> void:
 		_rain_field.emitting = rain > 0.015
 		_rain_field.amount_ratio = rain
 
-	for node in get_tree().get_nodes_in_group("race_cars"):
-		if node.has_method("set_environment_visuals"):
-			node.call("set_environment_visuals", rain, night_factor)
+	get_tree().call_group(VehiclePresenter3D.GROUP, "set_environment_visuals", rain, night_factor)
 
 	var circuit_light_factor := maxf(night_factor, rain * 0.34)
 	_update_environment_lights(self, circuit_light_factor)
@@ -442,7 +440,7 @@ func _spawn_asset(
 
 	asset.position = Vector3(
 		position_value.x,
-		TerrainBuilder3D.height_at(position_value.x, position_value.z) + position_value.y,
+		TerrainProfile.height_at(position_value.x, position_value.z) + position_value.y,
 		position_value.z
 	)
 	if asset_name.begins_with("tree_"):
@@ -486,7 +484,7 @@ func _spawn_safe_trackside_asset(
 		AssetLibrary3D.style_tree(asset, visual_variant)
 
 	var target := frame.origin + frame.basis.x * side * prop_offset
-	target.y = TerrainBuilder3D.height_at(target.x, target.z)
+	target.y = TerrainProfile.height_at(target.x, target.z)
 
 	var forward := -frame.basis.z.normalized()
 	var yaw := atan2(forward.x, forward.z) + deg_to_rad(yaw_offset_degrees)
@@ -606,7 +604,7 @@ func _trackside_anchor(ratio: float, side: float, clearance: float, use_track_he
 		return {"valid": false}
 
 	var origin := frame.origin + frame.basis.x * side * offset
-	origin.y = frame.origin.y if use_track_height else TerrainBuilder3D.height_at(origin.x, origin.z)
+	origin.y = frame.origin.y if use_track_height else TerrainProfile.height_at(origin.x, origin.z)
 	var forward := -frame.basis.z.normalized()
 	var yaw := atan2(forward.x, forward.z)
 	return {
@@ -1305,7 +1303,7 @@ func _create_tree(position_value: Vector3, scale_value: float) -> void:
 		AssetLibrary3D.style_tree(tree, tree_variant)
 		tree.position = Vector3(
 			position_value.x,
-			TerrainBuilder3D.height_at(position_value.x, position_value.z),
+			TerrainProfile.height_at(position_value.x, position_value.z),
 			position_value.z
 		)
 		tree.scale = Vector3.ONE * scale_value
@@ -1316,7 +1314,7 @@ func _create_tree(position_value: Vector3, scale_value: float) -> void:
 	var root := Node3D.new()
 	root.position = Vector3(
 		position_value.x,
-		TerrainBuilder3D.height_at(position_value.x, position_value.z),
+		TerrainProfile.height_at(position_value.x, position_value.z),
 		position_value.z
 	)
 	root.scale = Vector3.ONE * scale_value
@@ -1549,7 +1547,6 @@ func _build_track() -> void:
 func _spawn_player() -> void:
 	player = ArcadeCarController3D.new()
 	player.name = "PlayerCar"
-	player.body_color = Color("#ef4052")
 	player.track = track
 	player.add_to_group("race_cars")
 	add_child(player)
@@ -1557,21 +1554,13 @@ func _spawn_player() -> void:
 	var spawn := track.get_world_transform_at_ratio(0.018)
 	spawn.origin += spawn.basis.x * -1.4 + Vector3.UP * 0.48
 	player.global_transform = spawn
+	VehiclePresenter3D.attach(player, player.state, VehicleLiveries.PLAYER, track)
 
 func _spawn_ai() -> void:
-	var colors := [
-		Color("#2f7fff"),
-		Color("#ffd33f"),
-		Color("#a858e8"),
-		Color("#35c977"),
-		Color("#f5f5f2")
-	]
-
 	for i in range(5):
 		var ai := AIRacer3D.new()
 		ai.name = "Rival%d" % (i + 1)
 		ai.track = track
-		ai.body_color = colors[i]
 		ai.progress_ratio = fposmod(0.985 - float(i) * 0.012, 1.0)
 
 		# Same physics for every car. Only the driver's decisions change.
@@ -1601,12 +1590,14 @@ func _spawn_ai() -> void:
 		spawn.origin += spawn.basis.x * ai.lane_offset + Vector3.UP * 0.48
 		ai.global_transform = spawn
 		ai.reset_dynamics()
+		VehiclePresenter3D.attach(ai, ai.state, VehicleLiveries.rival(i), track)
 		ai_racers.append(ai)
 
 func _spawn_camera() -> void:
 	camera = RaceCamera3D.new()
 	camera.name = "RaceCamera"
 	camera.target = player
+	camera.state = player.state
 	add_child(camera)
 
 	var forward := -player.global_transform.basis.z.normalized()
@@ -1626,6 +1617,10 @@ func _spawn_replay_manager() -> void:
 	replay_manager = ReplayManager3D.new()
 	replay_manager.name = "ReplayManager"
 	replay_manager.player = player
+	replay_manager.state = player.state
+	replay_manager.replay_started.connect(player.begin_replay)
+	replay_manager.replay_pose_requested.connect(player.set_replay_pose)
+	replay_manager.replay_finished.connect(player.end_replay)
 	replay_manager.track = track
 	replay_manager.live_camera = camera
 	add_child(replay_manager)

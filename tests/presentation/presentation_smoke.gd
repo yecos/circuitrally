@@ -22,15 +22,17 @@ func _init() -> void:
 	assert(camera.height <= 8.5, "Race camera is too high for the intended speed sensation")
 	assert(camera.speed_fov_gain >= 8.0, "Dynamic speed FOV missing")
 
-	var detail_rig := player.get_node_or_null("VehicleDetailRig")
+	var effects := player.get_node_or_null("VehiclePresenter/VehicleEffects") as VehicleEffects3D
+	assert(effects != null, "Vehicle effects missing")
+	var detail_rig := player.get_node_or_null("VehiclePresenter/VehicleDetailRig")
 	assert(detail_rig != null, "Vehicle visual detail rig missing")
 	assert(detail_rig.get_child_count() >= 6, "Vehicle lights/aero details incomplete")
-	assert(player.get_node_or_null("EngineAudio") != null, "Engine audio missing")
-	assert(player.get_node_or_null("TiresAndImpactAudio") != null, "Vehicle FX audio missing")
-	assert(player.get_node_or_null("TireSmokeGPU") is GPUParticles3D, "GPU tire smoke missing")
-	assert(player.get_node_or_null("OffroadDustGPU") is GPUParticles3D, "GPU offroad dust missing")
-	assert(player.get_node_or_null("GravelDebrisGPU") is GPUParticles3D, "GPU gravel debris missing")
-	assert(player.get_node_or_null("WetSprayGPU") is GPUParticles3D, "GPU wet spray missing")
+	assert(player.get_node_or_null("VehiclePresenter/EngineAudio") != null, "Engine audio missing")
+	assert(player.get_node_or_null("VehiclePresenter/TiresAndImpactAudio") != null, "Vehicle FX audio missing")
+	assert(effects.get_node_or_null("TireSmokeGPU") is GPUParticles3D, "GPU tire smoke missing")
+	assert(effects.get_node_or_null("OffroadDustGPU") is GPUParticles3D, "GPU offroad dust missing")
+	assert(effects.get_node_or_null("GravelDebrisGPU") is GPUParticles3D, "GPU gravel debris missing")
+	assert(effects.get_node_or_null("WetSprayGPU") is GPUParticles3D, "GPU wet spray missing")
 	assert(detail_rig.get_node_or_null("HeadlightL") is SpotLight3D, "Functional left headlight missing")
 	assert(detail_rig.get_node_or_null("HeadlightR") is SpotLight3D, "Functional right headlight missing")
 	assert(world.get_node_or_null("PremiumEnvironment") != null, "Premium environment missing")
@@ -51,17 +53,17 @@ func _init() -> void:
 
 	await process_frame
 	var before_children := world.get_child_count()
-	player._spawn_smoke_puff(0.8)
-	player._spawn_dust_puff(0.7)
+	effects._spawn_smoke_puff(0.8)
+	effects._spawn_dust_puff(0.7)
 	await process_frame
 	assert(world.get_child_count() > before_children, "Tire smoke/dust feedback failed to spawn")
 
-	player._spawn_skid_marks(0.75)
+	effects._spawn_skid_marks(0.75)
 	await process_frame
 	var skid_root := world.get_node_or_null("SkidMarks")
 	assert(skid_root != null and skid_root.get_child_count() >= 2, "Skid marks failed to spawn")
 
-	player._spawn_sparks(0.8)
+	effects.spawn_sparks(0.8)
 	await process_frame
 	assert(world.get_node_or_null("ImpactSparksGPU") is GPUParticles3D, "GPU impact sparks failed to spawn")
 

@@ -4,13 +4,6 @@ extends Node3D
 @export var world_size: float = 150.0
 @export var resolution: int = 72
 
-static func height_at(x: float, z: float) -> float:
-	var rolling := sin(x * 0.048) * 0.72 + cos(z * 0.052) * 0.52
-	var crossing := sin((x + z) * 0.027) * 0.46
-	var hill_a := exp(-((x - 30.0) * (x - 30.0) + (z + 22.0) * (z + 22.0)) / 1050.0) * 1.8
-	var hill_b := exp(-((x + 35.0) * (x + 35.0) + (z - 27.0) * (z - 27.0)) / 860.0) * 1.35
-	return rolling + crossing + hill_a + hill_b - 0.45
-
 func _ready() -> void:
 	build()
 
@@ -32,10 +25,10 @@ func build() -> void:
 			var z0 := -half + float(z_index) * step
 			var z1 := z0 + step
 
-			var a := Vector3(x0, height_at(x0, z0), z0)
-			var b := Vector3(x1, height_at(x1, z0), z0)
-			var c := Vector3(x1, height_at(x1, z1), z1)
-			var d := Vector3(x0, height_at(x0, z1), z1)
+			var a := Vector3(x0, TerrainProfile.height_at(x0, z0), z0)
+			var b := Vector3(x1, TerrainProfile.height_at(x1, z0), z0)
+			var c := Vector3(x1, TerrainProfile.height_at(x1, z1), z1)
+			var d := Vector3(x0, TerrainProfile.height_at(x0, z1), z1)
 
 			var uv_a := Vector2(float(x_index) / resolution, float(z_index) / resolution)
 			var uv_b := Vector2(float(x_index + 1) / resolution, float(z_index) / resolution)

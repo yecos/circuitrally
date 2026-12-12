@@ -65,7 +65,7 @@ func build_default_circuit() -> void:
 	bank_degrees.clear()
 	for i in range(flat_points.size()):
 		var p := flat_points[i]
-		control_points.append(Vector3(p.x, TerrainBuilder3D.height_at(p.x, p.y) + 0.16, p.y))
+		control_points.append(Vector3(p.x, TerrainProfile.height_at(p.x, p.y) + 0.16, p.y))
 		bank_degrees.append(default_banks[i])
 
 	rebuild()
@@ -164,7 +164,7 @@ func build_red_blue_pro_circuit() -> void:
 	bank_degrees.clear()
 	for i in range(pro_points.size()):
 		var p := pro_points[i]
-		var elevation := TerrainBuilder3D.height_at(p.x, p.z) + pro_centerline_clearance
+		var elevation := TerrainProfile.height_at(p.x, p.z) + pro_centerline_clearance
 		control_points.append(Vector3(p.x, elevation, p.z))
 		bank_degrees.append(pro_banks[i])
 
@@ -234,7 +234,7 @@ func set_control_point(index: int, x: float, z: float, bank: float) -> bool:
 	for point in control_points:
 		candidate.append(point)
 	var clearance := pro_centerline_clearance if active_layout == "red_blue_pro" else 0.16
-	candidate[index] = Vector3(x, TerrainBuilder3D.height_at(x, z) + clearance, z)
+	candidate[index] = Vector3(x, TerrainProfile.height_at(x, z) + clearance, z)
 
 	var errors := _validate_candidate(candidate)
 	if not errors.is_empty():
@@ -272,7 +272,7 @@ func replace_control_points(points: Array) -> bool:
 		var z := clampf(float(entry.get("z", 0.0)), -editor_bounds, editor_bounds)
 		var bank := clampf(float(entry.get("bank", 0.0)), -16.0, 16.0)
 		var clearance := pro_centerline_clearance if active_layout == "red_blue_pro" else 0.16
-		new_points.append(Vector3(x, TerrainBuilder3D.height_at(x, z) + clearance, z))
+		new_points.append(Vector3(x, TerrainProfile.height_at(x, z) + clearance, z))
 		new_banks.append(bank)
 
 	var errors := _validate_candidate(new_points)
@@ -719,7 +719,7 @@ func get_drivable_surface_height(world_position: Vector3) -> float:
 	if is_in_pit_zone(world_position):
 		return _closest_pit_point(world_position).y
 	if get_length() <= 0.0:
-		return TerrainBuilder3D.height_at(world_position.x, world_position.z)
+		return TerrainProfile.height_at(world_position.x, world_position.z)
 
 	var local_position := to_local(world_position)
 	var offset := curve.get_closest_offset(local_position)
@@ -732,7 +732,7 @@ func get_drivable_surface_height(world_position: Vector3) -> float:
 	if lateral_abs <= runoff_outer:
 		return track_height
 
-	var terrain_height := TerrainBuilder3D.height_at(world_position.x, world_position.z)
+	var terrain_height := TerrainProfile.height_at(world_position.x, world_position.z)
 	var blend := smoothstep(runoff_outer, runoff_outer + terrain_blend_width, lateral_abs)
 	return lerpf(track_height, terrain_height, blend)
 
@@ -761,15 +761,15 @@ func _build_grass_shoulder_mesh() -> void:
 		var left_inner1 := p1 - r1 * inner_offset
 		var left_outer0 := p0 - r0 * outer_offset
 		var left_outer1 := p1 - r1 * outer_offset
-		left_outer0.y = TerrainBuilder3D.height_at(left_outer0.x, left_outer0.z) + 0.01
-		left_outer1.y = TerrainBuilder3D.height_at(left_outer1.x, left_outer1.z) + 0.01
+		left_outer0.y = TerrainProfile.height_at(left_outer0.x, left_outer0.z) + 0.01
+		left_outer1.y = TerrainProfile.height_at(left_outer1.x, left_outer1.z) + 0.01
 
 		var right_inner0 := p0 + r0 * inner_offset
 		var right_inner1 := p1 + r1 * inner_offset
 		var right_outer0 := p0 + r0 * outer_offset
 		var right_outer1 := p1 + r1 * outer_offset
-		right_outer0.y = TerrainBuilder3D.height_at(right_outer0.x, right_outer0.z) + 0.01
-		right_outer1.y = TerrainBuilder3D.height_at(right_outer1.x, right_outer1.z) + 0.01
+		right_outer0.y = TerrainProfile.height_at(right_outer0.x, right_outer0.z) + 0.01
+		right_outer1.y = TerrainProfile.height_at(right_outer1.x, right_outer1.z) + 0.01
 
 		var left_normal := (left_inner1 - left_inner0).cross(left_outer0 - left_inner0).normalized()
 		if left_normal.y < 0.0:

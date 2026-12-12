@@ -6,7 +6,13 @@ extends Node
 @export var playback_speed: float = 0.78
 @export var shot_seconds: float = 2.4
 
-var player: ArcadeCarController3D
+## La repetición no mueve el coche: pide a la simulación que lo haga.
+signal replay_started
+signal replay_pose_requested(pose: Transform3D)
+signal replay_finished
+
+var player: Node3D
+var state: VehicleState
 var track: TrackSpline
 var live_camera: RaceCamera3D
 
@@ -15,10 +21,6 @@ var _frames: Array[Dictionary] = []
 var _record_timer: float = 0.0
 var _play_index: int = 0
 var _play_timer: float = 0.0
-var _saved_transform: Transform3D
-var _saved_velocity: Vector3
-var _saved_input_enabled: bool = true
-var _saved_autopilot_enabled: bool = false
 var _tv_camera: Camera3D
 var _label: Label
 var _shot_label: Label
@@ -57,9 +59,9 @@ func _process(delta: float) -> void:
 func _record_frame() -> void:
 	_frames.append({
 		"transform": player.global_transform,
-		"speed": player.speed_kmh,
-		"drift": player.drift_intensity,
-		"brake": player.brake_input
+		"speed": state.speed_kmh,
+		"drift": state.drift_intensity,
+		"brake": state.brake_input
 	})
 	var max_frames := int(record_seconds * record_rate)
 	while _frames.size() > max_frames:
@@ -74,13 +76,7 @@ func start_replay() -> void:
 	_play_timer = 0.0
 	_shot_index = -1
 	_shot_elapsed = shot_seconds
-	_saved_transform = player.global_transform
-	_saved_velocity = player.velocity
-	_saved_input_enabled = player.input_enabled
-	_saved_autopilot_enabled = player.autopilot_enabled
-	player.replay_mode = true
-	player.input_enabled = false
-	player.autopilot_enabled = false
+	replay_started.emit()
 	_tv_camera.current = true
 	_hide_race_hud()
 	_set_overlay_visible(true)
@@ -92,11 +88,7 @@ func stop_replay() -> void:
 		return
 
 	replay_active = false
-	player.global_transform = _saved_transform
-	player.velocity = _saved_velocity
-	player.replay_mode = false
-	player.input_enabled = _saved_input_enabled
-	player.autopilot_enabled = _saved_autopilot_enabled
+	replay_finished.emit()
 	if live_camera:
 		live_camera.current = true
 	_restore_race_hud()
@@ -122,8 +114,7 @@ func _update_replay(delta: float) -> void:
 	var next_index := mini(_play_index + 1, _frames.size() - 1)
 	var next_frame: Dictionary = _frames[next_index]
 	var alpha := clampf(_play_timer / interval, 0.0, 1.0)
-	player.global_transform = (frame.transform as Transform3D).interpolate_with(next_frame.transform as Transform3D, alpha)
-	player.velocity = Vector3.ZERO
+	replay_pose_requested.emit((frame.transform as Transform3D).interpolate_with(next_frame.transform as Transform3D, alpha))
 
 	_update_tv_camera(delta)
 

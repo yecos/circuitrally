@@ -30,8 +30,8 @@ func _init() -> void:
 
 	assert(world.set_time_of_day("night"), "Night preset rejected")
 	await process_frame
-	var headlight_l := player.get_node_or_null("VehicleDetailRig/HeadlightL") as SpotLight3D
-	var headlight_r := player.get_node_or_null("VehicleDetailRig/HeadlightR") as SpotLight3D
+	var headlight_l := player.get_node_or_null("VehiclePresenter/VehicleDetailRig/HeadlightL") as SpotLight3D
+	var headlight_r := player.get_node_or_null("VehiclePresenter/VehicleDetailRig/HeadlightR") as SpotLight3D
 	assert(headlight_l != null and headlight_r != null, "Headlights missing")
 	assert(headlight_l.light_energy >= 10.0 and headlight_r.light_energy >= 10.0, "Night headlights too weak")
 
@@ -51,11 +51,12 @@ func _init() -> void:
 	var wet_shader := road.material_override as ShaderMaterial
 	assert(float(wet_shader.get_shader_parameter("wetness")) >= 0.99, "Road wetness shader parameter missing")
 
-	var spray := player.get_node_or_null("WetSprayGPU") as GPUParticles3D
+	var spray := player.get_node_or_null("VehiclePresenter/VehicleEffects/WetSprayGPU") as GPUParticles3D
 	assert(spray != null, "Wet spray emitter missing")
 	player.longitudinal_speed = 30.0
 	player.speed_kmh = 108.0
-	player._update_effects(0.016)
+	player.publish_state()
+	player.get_node("VehiclePresenter/VehicleEffects")._update_effects(0.016)
 	assert(spray.emitting, "Wet spray did not activate at speed")
 
 	assert(is_equal_approx(player.acceleration, original_accel), "Weather changed acceleration physics")
