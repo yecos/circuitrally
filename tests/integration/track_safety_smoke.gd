@@ -6,13 +6,14 @@ func _init() -> void:
 
 	var track := TrackSpline.new()
 	track.name = "SafetyTrack"
+	TrackBarriers3D.attach(track)
 	host.add_child(track)
 
 	await process_frame
 	await physics_frame
 	await physics_frame
 
-	var collision_body := track.get_node_or_null("Guardrails/GuardrailCollision") as StaticBody3D
+	var collision_body := track.get_node_or_null("TrackBarriers/GuardrailCollision") as StaticBody3D
 	assert(collision_body != null, "Guardrail collision body missing")
 
 	var expected_min := int(ceil(track.get_length() / 1.65)) * 2

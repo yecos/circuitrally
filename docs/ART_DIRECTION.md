@@ -1,2 +1,23 @@
-# Dirección artística — base existente
-Circuitos 3D, vehículos GT, materiales procedurales, iluminación Forward+ y clima. Mantener coherencia de escala, orientación y materiales. Los cambios de estilo deben presentar referencias y acordarse entre ambos miembros. No importar recursos sin permiso o licencia.
+# Dirección artística
+
+Responsable: yecos. El estilo definitivo está pendiente de ART-01 (#7) y del acuerdo de #4.
+
+## Base actual
+- Coches GT de bajo detalle, con pintura brillante y un color por equipo.
+- Materiales procedurales de asfalto, pianos, escapatorias y hierba, sin texturas externas.
+- Tres momentos del día (día, hora dorada y noche) combinables con lluvia.
+- Render Forward+ con niebla, reflejos y oclusión ambiental.
+
+## Normas técnicas
+- Escala: 1 unidad es 1 metro. Los vehículos miran hacia -Z.
+- El coche necesita los pivotes `Wheel_FL`, `Wheel_FR`, `Wheel_RL` y `Wheel_RR`, y los materiales `BodyPaint`, `BodyDark` y `Accent`.
+- El aspecto no define la colisión: la caja física del coche mide 1,55 × 0,72 × 3,0 m y pertenece a jugabilidad.
+- Todo elemento repetido lleva distancia de visibilidad (`AssetLibrary3D.apply_lod`).
+- Los elementos junto a la pista se colocan fuera de `TrackSpline.get_barrier_offset()`.
+
+## Recursos externos
+Anota aquí cada recurso antes de subirlo. Sin licencia compatible, no se incorpora.
+
+| Archivo | Autor u origen | Licencia |
+| --- | --- | --- |
+| `assets/generated/*.glb` | Propios, `tools/generate_assets_blender.py` | Del proyecto |

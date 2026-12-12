@@ -197,7 +197,7 @@ func _spawn_runtime_asset(payload: Dictionary) -> Dictionary:
 	var z := clampf(float(payload.get("z", 0.0)), -placement_bound, placement_bound)
 	var scale_value := clampf(float(payload.get("scale", 1.0)), 0.35, 2.5)
 	var rotation_value := clampf(float(payload.get("rotation", 0.0)), -360.0, 360.0)
-	var surface_y := TerrainBuilder3D.height_at(x, z)
+	var surface_y := TerrainProfile.height_at(x, z)
 
 	instance.name = "HermesAsset_%s_%d" % [asset_name, _runtime_assets.size() + 1]
 	instance.position = Vector3(x, surface_y, z)

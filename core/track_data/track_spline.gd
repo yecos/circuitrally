@@ -1,5 +1,9 @@
 class_name TrackSpline
 extends Node3D
+## Geometría del circuito: trazado, peralte, boxes, sectores y posición de barreras.
+##
+## No crea mallas ni colisiones. TrackVisuals3D y TrackBarriers3D las construyen a
+## partir de estos datos cada vez que se emite track_rebuilt.
 
 @export var road_half_width: float = 7.2
 @export var curb_width: float = 0.75
@@ -20,7 +24,9 @@ var surface_wetness: float = 0.0
 var curve: Curve3D = Curve3D.new()
 var path_node: Path3D
 
+## La geometría ha cambiado: mallas y colisiones deben reconstruirse.
 signal track_rebuilt
+signal surface_wetness_changed(wetness: float)
 
 var control_points: Array[Vector3] = []
 var bank_degrees: Array[float] = []
@@ -65,7 +71,7 @@ func build_default_circuit() -> void:
 	bank_degrees.clear()
 	for i in range(flat_points.size()):
 		var p := flat_points[i]
-		control_points.append(Vector3(p.x, TerrainBuilder3D.height_at(p.x, p.y) + 0.16, p.y))
+		control_points.append(Vector3(p.x, TerrainProfile.height_at(p.x, p.y) + 0.16, p.y))
 		bank_degrees.append(default_banks[i])
 
 	rebuild()
@@ -164,7 +170,7 @@ func build_red_blue_pro_circuit() -> void:
 	bank_degrees.clear()
 	for i in range(pro_points.size()):
 		var p := pro_points[i]
-		var elevation := TerrainBuilder3D.height_at(p.x, p.z) + pro_centerline_clearance
+		var elevation := TerrainProfile.height_at(p.x, p.z) + pro_centerline_clearance
 		control_points.append(Vector3(p.x, elevation, p.z))
 		bank_degrees.append(pro_banks[i])
 
@@ -193,14 +199,14 @@ func rebuild() -> void:
 	path_node.curve = curve
 	add_child(path_node)
 
-	_build_road_mesh()
-	_build_runoff_mesh()
-	_build_grass_shoulder_mesh()
-	_build_pit_lane()
-	_build_guardrails()
-	_build_start_line()
-	set_surface_wetness(surface_wetness)
+	_rebuild_pit_lane()
 	track_rebuilt.emit()
+
+## Agua sobre la pista, 0..1. La presentación cambia el aspecto del asfalto y la
+## jugabilidad podrá usarla para la adherencia; hoy no modifica la conducción.
+func set_surface_wetness(value: float) -> void:
+	surface_wetness = clampf(value, 0.0, 1.0)
+	surface_wetness_changed.emit(surface_wetness)
 
 func track_snapshot() -> Dictionary:
 	var points: Array[Dictionary] = []
@@ -234,7 +240,7 @@ func set_control_point(index: int, x: float, z: float, bank: float) -> bool:
 	for point in control_points:
 		candidate.append(point)
 	var clearance := pro_centerline_clearance if active_layout == "red_blue_pro" else 0.16
-	candidate[index] = Vector3(x, TerrainBuilder3D.height_at(x, z) + clearance, z)
+	candidate[index] = Vector3(x, TerrainProfile.height_at(x, z) + clearance, z)
 
 	var errors := _validate_candidate(candidate)
 	if not errors.is_empty():
@@ -272,7 +278,7 @@ func replace_control_points(points: Array) -> bool:
 		var z := clampf(float(entry.get("z", 0.0)), -editor_bounds, editor_bounds)
 		var bank := clampf(float(entry.get("bank", 0.0)), -16.0, 16.0)
 		var clearance := pro_centerline_clearance if active_layout == "red_blue_pro" else 0.16
-		new_points.append(Vector3(x, TerrainBuilder3D.height_at(x, z) + clearance, z))
+		new_points.append(Vector3(x, TerrainProfile.height_at(x, z) + clearance, z))
 		new_banks.append(bank)
 
 	var errors := _validate_candidate(new_points)
@@ -445,7 +451,7 @@ func get_surface_height(world_position: Vector3) -> float:
 		return closest.y
 	var local_position := to_local(world_position)
 	var offset := curve.get_closest_offset(local_position)
-	var frame := _sample_frame(offset)
+	var frame := sample_frame(offset)
 	var lateral := (local_position - (frame.point as Vector3)).dot(frame.right as Vector3)
 	return (frame.point as Vector3).y + (frame.right as Vector3).y * lateral
 
@@ -477,7 +483,7 @@ func is_in_pit_zone(world_position: Vector3) -> bool:
 	return false
 
 func get_world_transform_at_ratio(ratio: float) -> Transform3D:
-	var frame := _sample_frame(fposmod(ratio, 1.0) * get_length())
+	var frame := sample_frame(fposmod(ratio, 1.0) * get_length())
 	var basis := Basis(frame.right, frame.normal, -frame.forward).orthonormalized()
 	return global_transform * Transform3D(basis, frame.point)
 
@@ -490,7 +496,7 @@ func _bank_at_ratio(ratio: float) -> float:
 	var t: float = scaled - floor(scaled)
 	return lerpf(bank_degrees[index_a], bank_degrees[index_b], t)
 
-func _signed_curvature_at_distance(distance: float) -> float:
+func signed_curvature_at_distance(distance: float) -> float:
 	var length := get_length()
 	if length <= 0.0:
 		return 0.0
@@ -503,10 +509,10 @@ func _signed_curvature_at_distance(distance: float) -> float:
 	var angle := atan2(incoming.cross(outgoing), clampf(incoming.dot(outgoing), -1.0, 1.0))
 	return angle / maxf(0.001, window * 2.0)
 
-func _curve_strength_at_distance(distance: float) -> float:
-	return smoothstep(0.0025, 0.0140, absf(_signed_curvature_at_distance(distance)))
+func curve_strength_at_distance(distance: float) -> float:
+	return smoothstep(0.0025, 0.0140, absf(signed_curvature_at_distance(distance)))
 
-func _sample_frame(distance: float) -> Dictionary:
+func sample_frame(distance: float) -> Dictionary:
 	var length := get_length()
 	var d := fposmod(distance, length)
 	var p := curve.sample_baked(d, true)
@@ -528,181 +534,6 @@ func _sample_frame(distance: float) -> Dictionary:
 
 	return {"point": p, "forward": forward, "right": right, "normal": normal}
 
-func _add_quad(
-	surface: SurfaceTool,
-	a: Vector3, b: Vector3, c: Vector3, d: Vector3,
-	color: Color = Color.WHITE,
-	uv_a: Vector2 = Vector2.ZERO,
-	uv_b: Vector2 = Vector2.RIGHT,
-	uv_c: Vector2 = Vector2.ONE,
-	uv_d: Vector2 = Vector2.DOWN,
-	normal: Vector3 = Vector3.UP
-) -> void:
-	for item in [[a, uv_a], [b, uv_b], [c, uv_c], [a, uv_a], [c, uv_c], [d, uv_d]]:
-		surface.set_color(color)
-		surface.set_normal(normal)
-		surface.set_uv(item[1])
-		surface.add_vertex(item[0])
-
-func _build_road_mesh() -> void:
-	var old := get_node_or_null("RoadMesh")
-	if old:
-		old.free()
-
-	var road_surface := SurfaceTool.new()
-	road_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var curb_surface := SurfaceTool.new()
-	curb_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var line_surface := SurfaceTool.new()
-	line_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var length := get_length()
-
-	for i in range(sample_count):
-		var d0 := length * float(i) / float(sample_count)
-		var d1 := length * float(i + 1) / float(sample_count)
-		var f0 := _sample_frame(d0)
-		var f1 := _sample_frame(d1)
-		var p0: Vector3 = f0.point
-		var p1: Vector3 = f1.point
-		var r0: Vector3 = f0.right
-		var r1: Vector3 = f1.right
-		var n0: Vector3 = f0.normal
-		var n1: Vector3 = f1.normal
-		var normal := (n0 + n1).normalized()
-
-		var left0 := p0 - r0 * road_half_width
-		var right0 := p0 + r0 * road_half_width
-		var left1 := p1 - r1 * road_half_width
-		var right1 := p1 + r1 * road_half_width
-		var v0 := d0 / 5.0
-		var v1 := d1 / 5.0
-		_add_quad(road_surface, left0, right0, right1, left1, Color.WHITE, Vector2(0,v0), Vector2(1,v0), Vector2(1,v1), Vector2(0,v1), normal)
-
-		var midpoint := (d0 + d1) * 0.5
-		var curve_strength := _curve_strength_at_distance(midpoint)
-		var curb_active := curve_strength > 0.18
-		var stripe_index := int(floor(midpoint / 3.6))
-		var curb_color := Color("#f3f1e9") if stripe_index % 2 == 0 else Color("#cf343b")
-		if not curb_active:
-			curb_color = Color("#454b4c")
-		var outer_l0 := p0 - r0 * (road_half_width + curb_width)
-		var outer_l1 := p1 - r1 * (road_half_width + curb_width)
-		var outer_r0 := p0 + r0 * (road_half_width + curb_width)
-		var outer_r1 := p1 + r1 * (road_half_width + curb_width)
-		var lift := normal * (0.035 if curb_active else 0.008)
-		_add_quad(curb_surface, outer_l0+lift, left0+lift, left1+lift, outer_l1+lift, curb_color, Vector2(0,v0),Vector2(1,v0),Vector2(1,v1),Vector2(0,v1),normal)
-		_add_quad(curb_surface, right0+lift, outer_r0+lift, outer_r1+lift, right1+lift, curb_color, Vector2(0,v0),Vector2(1,v0),Vector2(1,v1),Vector2(0,v1),normal)
-
-		# Crisp white edge lines make the racing surface readable at speed without
-		# turning the circuit into a road with center markings.
-		var line_width := 0.12
-		var line_offset := road_half_width - 0.15
-		var line_l_outer0 := p0 - r0 * (line_offset + line_width * 0.5)
-		var line_l_inner0 := p0 - r0 * (line_offset - line_width * 0.5)
-		var line_l_outer1 := p1 - r1 * (line_offset + line_width * 0.5)
-		var line_l_inner1 := p1 - r1 * (line_offset - line_width * 0.5)
-		var line_r_inner0 := p0 + r0 * (line_offset - line_width * 0.5)
-		var line_r_outer0 := p0 + r0 * (line_offset + line_width * 0.5)
-		var line_r_inner1 := p1 + r1 * (line_offset - line_width * 0.5)
-		var line_r_outer1 := p1 + r1 * (line_offset + line_width * 0.5)
-		var line_lift := normal * 0.018
-		_add_quad(line_surface, line_l_outer0+line_lift, line_l_inner0+line_lift, line_l_inner1+line_lift, line_l_outer1+line_lift, Color.WHITE, Vector2.ZERO,Vector2.RIGHT,Vector2.ONE,Vector2.DOWN,normal)
-		_add_quad(line_surface, line_r_inner0+line_lift, line_r_outer0+line_lift, line_r_outer1+line_lift, line_r_inner1+line_lift, Color.WHITE, Vector2.ZERO,Vector2.RIGHT,Vector2.ONE,Vector2.DOWN,normal)
-
-	var root := Node3D.new()
-	root.name = "RoadMesh"
-	add_child(root)
-
-	var road := MeshInstance3D.new()
-	road.name = "Road"
-	road.mesh = road_surface.commit()
-	road.material_override = WorldMaterials3D.road_material()
-	root.add_child(road)
-
-	var curbs := MeshInstance3D.new()
-	curbs.name = "Curbs"
-	curbs.mesh = curb_surface.commit()
-	curbs.material_override = WorldMaterials3D.curb_material()
-	root.add_child(curbs)
-
-	var edge_lines := MeshInstance3D.new()
-	edge_lines.name = "EdgeLines"
-	edge_lines.mesh = line_surface.commit()
-	var line_material := StandardMaterial3D.new()
-	line_material.albedo_color = Color("#f3f4ef")
-	line_material.roughness = 0.72
-	line_material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	edge_lines.material_override = line_material
-	root.add_child(edge_lines)
-
-func _build_runoff_mesh() -> void:
-	var old := get_node_or_null("Runoff")
-	if old:
-		old.free()
-
-	var surface := SurfaceTool.new()
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var length := get_length()
-
-	for i in range(sample_count):
-		var d0 := length * float(i) / float(sample_count)
-		var d1 := length * float(i + 1) / float(sample_count)
-		var f0 := _sample_frame(d0)
-		var f1 := _sample_frame(d1)
-		var p0: Vector3 = f0.point
-		var p1: Vector3 = f1.point
-		var r0: Vector3 = f0.right
-		var r1: Vector3 = f1.right
-		var normal: Vector3 = (f0.normal + f1.normal).normalized()
-		var edge := road_half_width + curb_width
-		var outer := edge + runoff_width
-		var midpoint := (d0 + d1) * 0.5
-		var curve_strength := _curve_strength_at_distance(midpoint)
-		var signed_curve := _signed_curvature_at_distance(midpoint)
-		var outside_side := 1.0 if signed_curve >= 0.0 else -1.0
-
-		var straight_shoulder := Color("#465449")
-		var inside_asphalt := Color("#4c5352")
-		var gravel := Color("#8b8068")
-		var gravel_light := Color("#9b9075")
-		var band := 0.5 + 0.5 * sin(midpoint * 0.10)
-		var outside_color := gravel.lerp(gravel_light, band * 0.30)
-		var inside_color := straight_shoulder.lerp(inside_asphalt, curve_strength * 0.72)
-		var left_color := inside_color
-		var right_color := inside_color
-
-		if curve_strength > 0.22:
-			if outside_side < 0.0:
-				left_color = inside_color.lerp(outside_color, curve_strength)
-			else:
-				right_color = inside_color.lerp(outside_color, curve_strength)
-
-		_add_quad(surface, p0-r0*outer, p0-r0*edge, p1-r1*edge, p1-r1*outer, left_color, Vector2.ZERO,Vector2.RIGHT,Vector2.ONE,Vector2.DOWN,normal)
-		_add_quad(surface, p0+r0*edge, p0+r0*outer, p1+r1*outer, p1+r1*edge, right_color, Vector2.ZERO,Vector2.RIGHT,Vector2.ONE,Vector2.DOWN,normal)
-
-	var mesh := MeshInstance3D.new()
-	mesh.name = "Runoff"
-	mesh.mesh = surface.commit()
-	mesh.material_override = WorldMaterials3D.runoff_material()
-	add_child(mesh)
-
-
-func set_surface_wetness(value: float) -> void:
-	surface_wetness = clampf(value, 0.0, 1.0)
-	for path in ["RoadMesh/Road", "RoadMesh/Curbs", "Runoff"]:
-		var mesh_instance := get_node_or_null(path) as MeshInstance3D
-		if mesh_instance == null:
-			continue
-		var material := mesh_instance.material_override
-		if material is ShaderMaterial:
-			(material as ShaderMaterial).set_shader_parameter("wetness", surface_wetness)
-
-	var edge_lines := get_node_or_null("RoadMesh/EdgeLines") as MeshInstance3D
-	if edge_lines and edge_lines.material_override is StandardMaterial3D:
-		var line_material := edge_lines.material_override as StandardMaterial3D
-		line_material.roughness = lerpf(0.72, 0.24, surface_wetness)
-		line_material.metallic = lerpf(0.0, 0.02, surface_wetness)
-
 func contains_surface_corridor(world_position: Vector3, extra_margin: float = 0.0) -> bool:
 	if is_in_pit_zone(world_position):
 		return true
@@ -710,7 +541,7 @@ func contains_surface_corridor(world_position: Vector3, extra_margin: float = 0.
 		return false
 	var local_position := to_local(world_position)
 	var offset := curve.get_closest_offset(local_position)
-	var frame := _sample_frame(offset)
+	var frame := sample_frame(offset)
 	var lateral := absf((local_position - (frame.point as Vector3)).dot(frame.right as Vector3))
 	var outer := road_half_width + curb_width + runoff_width + terrain_blend_width + extra_margin
 	return lateral <= outer
@@ -719,11 +550,11 @@ func get_drivable_surface_height(world_position: Vector3) -> float:
 	if is_in_pit_zone(world_position):
 		return _closest_pit_point(world_position).y
 	if get_length() <= 0.0:
-		return TerrainBuilder3D.height_at(world_position.x, world_position.z)
+		return TerrainProfile.height_at(world_position.x, world_position.z)
 
 	var local_position := to_local(world_position)
 	var offset := curve.get_closest_offset(local_position)
-	var frame := _sample_frame(offset)
+	var frame := sample_frame(offset)
 	var lateral := (local_position - (frame.point as Vector3)).dot(frame.right as Vector3)
 	var track_height := (frame.point as Vector3).y + (frame.right as Vector3).y * lateral
 	var runoff_outer := road_half_width + curb_width + runoff_width
@@ -732,70 +563,11 @@ func get_drivable_surface_height(world_position: Vector3) -> float:
 	if lateral_abs <= runoff_outer:
 		return track_height
 
-	var terrain_height := TerrainBuilder3D.height_at(world_position.x, world_position.z)
+	var terrain_height := TerrainProfile.height_at(world_position.x, world_position.z)
 	var blend := smoothstep(runoff_outer, runoff_outer + terrain_blend_width, lateral_abs)
 	return lerpf(track_height, terrain_height, blend)
 
-func _build_grass_shoulder_mesh() -> void:
-	var old := get_node_or_null("GrassShoulders")
-	if old:
-		old.free()
-
-	var surface := SurfaceTool.new()
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var length := get_length()
-	var inner_offset := road_half_width + curb_width + runoff_width
-	var outer_offset := inner_offset + terrain_blend_width
-
-	for i in range(sample_count):
-		var d0 := length * float(i) / float(sample_count)
-		var d1 := length * float(i + 1) / float(sample_count)
-		var f0 := _sample_frame(d0)
-		var f1 := _sample_frame(d1)
-		var p0: Vector3 = f0.point
-		var p1: Vector3 = f1.point
-		var r0: Vector3 = f0.right
-		var r1: Vector3 = f1.right
-
-		var left_inner0 := p0 - r0 * inner_offset
-		var left_inner1 := p1 - r1 * inner_offset
-		var left_outer0 := p0 - r0 * outer_offset
-		var left_outer1 := p1 - r1 * outer_offset
-		left_outer0.y = TerrainBuilder3D.height_at(left_outer0.x, left_outer0.z) + 0.01
-		left_outer1.y = TerrainBuilder3D.height_at(left_outer1.x, left_outer1.z) + 0.01
-
-		var right_inner0 := p0 + r0 * inner_offset
-		var right_inner1 := p1 + r1 * inner_offset
-		var right_outer0 := p0 + r0 * outer_offset
-		var right_outer1 := p1 + r1 * outer_offset
-		right_outer0.y = TerrainBuilder3D.height_at(right_outer0.x, right_outer0.z) + 0.01
-		right_outer1.y = TerrainBuilder3D.height_at(right_outer1.x, right_outer1.z) + 0.01
-
-		var left_normal := (left_inner1 - left_inner0).cross(left_outer0 - left_inner0).normalized()
-		if left_normal.y < 0.0:
-			left_normal = -left_normal
-		var right_normal := (right_outer0 - right_inner0).cross(right_inner1 - right_inner0).normalized()
-		if right_normal.y < 0.0:
-			right_normal = -right_normal
-
-		_add_quad(
-			surface,
-			left_outer0, left_inner0, left_inner1, left_outer1,
-			Color.WHITE, Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN, left_normal
-		)
-		_add_quad(
-			surface,
-			right_inner0, right_outer0, right_outer1, right_inner1,
-			Color.WHITE, Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN, right_normal
-		)
-
-	var mesh := MeshInstance3D.new()
-	mesh.name = "GrassShoulders"
-	mesh.mesh = surface.commit()
-	mesh.material_override = WorldMaterials3D.grass_material()
-	add_child(mesh)
-
-func _pit_merge_at_ratio(ratio: float) -> float:
+func pit_merge_at_ratio(ratio: float) -> float:
 	var wrapped := fposmod(ratio, 1.0)
 	var t := 0.0
 	if wrapped >= 0.90:
@@ -806,46 +578,19 @@ func _pit_merge_at_ratio(ratio: float) -> float:
 		return 0.0
 	return smoothstep(0.0, 0.22, t) * (1.0 - smoothstep(0.78, 1.0, t))
 
-func _build_pit_lane() -> void:
-	var old := get_node_or_null("PitLane")
-	if old:
-		old.free()
+const PIT_SEGMENTS := 34
+
+func _rebuild_pit_lane() -> void:
 	_pit_centers.clear()
+	for i in range(PIT_SEGMENTS):
+		_pit_centers.append(pit_center_at(float(i) / float(PIT_SEGMENTS)))
 
-	var surface := SurfaceTool.new()
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var segments := 34
-
-	for i in range(segments):
-		var t0 := float(i) / float(segments)
-		var t1 := float(i + 1) / float(segments)
-		var ratio0 := lerpf(0.90, 1.10, t0)
-		var ratio1 := lerpf(0.90, 1.10, t1)
-		var f0 := _sample_frame(fposmod(ratio0,1.0) * get_length())
-		var f1 := _sample_frame(fposmod(ratio1,1.0) * get_length())
-		var merge0 := _pit_merge_at_ratio(fposmod(ratio0, 1.0))
-		var merge1 := _pit_merge_at_ratio(fposmod(ratio1, 1.0))
-		var center0: Vector3 = f0.point + f0.right * (road_half_width + pit_offset * merge0)
-		var center1: Vector3 = f1.point + f1.right * (road_half_width + pit_offset * merge1)
-		_pit_centers.append(center0)
-
-		var left0: Vector3 = center0 - (f0.right as Vector3) * pit_half_width
-		var right0: Vector3 = center0 + (f0.right as Vector3) * pit_half_width
-		var left1: Vector3 = center1 - (f1.right as Vector3) * pit_half_width
-		var right1: Vector3 = center1 + (f1.right as Vector3) * pit_half_width
-		var normal: Vector3 = (f0.normal + f1.normal).normalized()
-		_add_quad(surface, left0, right0, right1, left1, Color.WHITE, Vector2(0,t0*8),Vector2(1,t0*8),Vector2(1,t1*8),Vector2(0,t1*8),normal)
-
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color("#555b60")
-	material.roughness = 0.9
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-
-	var mesh := MeshInstance3D.new()
-	mesh.name = "PitLane"
-	mesh.mesh = surface.commit()
-	mesh.material_override = material
-	add_child(mesh)
+## Centro de la calle de boxes. t recorre de 0 (entrada) a 1 (salida).
+func pit_center_at(t: float) -> Vector3:
+	var ratio := lerpf(0.90, 1.10, t)
+	var frame := sample_frame(fposmod(ratio, 1.0) * get_length())
+	var merge := pit_merge_at_ratio(fposmod(ratio, 1.0))
+	return frame.point + frame.right * (road_half_width + pit_offset * merge)
 
 func _closest_pit_point(world_position: Vector3) -> Vector3:
 	var closest := world_position
@@ -857,39 +602,39 @@ func _closest_pit_point(world_position: Vector3) -> Vector3:
 			closest = p
 	return closest
 
-func _pit_active_ratio(ratio: float) -> bool:
+func is_pit_active(ratio: float) -> bool:
 	var wrapped := fposmod(ratio, 1.0)
 	return wrapped >= 0.90 or wrapped <= 0.10
 
-func _pit_gate_ratio(ratio: float) -> bool:
+func is_pit_gate(ratio: float) -> bool:
 	var wrapped := fposmod(ratio, 1.0)
 	return (wrapped >= 0.90 and wrapped <= 0.925) or (wrapped >= 0.075 and wrapped <= 0.10)
 
-func _base_barrier_offset_at_ratio(ratio: float) -> float:
+func base_barrier_offset(ratio: float) -> float:
 	var base_offset := road_half_width + curb_width + runoff_width + 0.85
 	if active_layout != "red_blue_pro":
 		return base_offset
 
 	var distance := fposmod(ratio, 1.0) * get_length()
-	var curve_strength := _curve_strength_at_distance(distance)
+	var curve_strength := curve_strength_at_distance(distance)
 	# Give straights and flowing corners breathing room. The guardrail closes in
 	# only where a compact safety envelope is useful in the technical sections.
 	var safety_extra := lerpf(4.2, 1.35, curve_strength)
 	return base_offset + safety_extra
 
 func get_barrier_offset(side: float, ratio: float) -> float:
-	var base_offset := _base_barrier_offset_at_ratio(ratio)
+	var base_offset := base_barrier_offset(ratio)
 	if side <= 0.0:
 		return base_offset
-	if not _pit_active_ratio(ratio):
+	if not is_pit_active(ratio):
 		return base_offset
-	var pit_merge := _pit_merge_at_ratio(ratio)
+	var pit_merge := pit_merge_at_ratio(ratio)
 	return base_offset + pit_merge * (pit_offset + pit_half_width)
 
 func _main_barrier_offset() -> float:
-	return _base_barrier_offset_at_ratio(0.0)
+	return base_barrier_offset(0.0)
 
-func _barrier_transform(frame: Dictionary, side: float, offset: float, height: float) -> Transform3D:
+func barrier_transform(frame: Dictionary, side: float, offset: float, height: float) -> Transform3D:
 	var basis := Basis(frame.right, frame.normal, -frame.forward).orthonormalized()
 	var origin: Vector3 = frame.point + frame.right * side * offset + frame.normal * height
 	return Transform3D(basis, origin)
@@ -900,9 +645,9 @@ func trackside_offset_conflicts(ratio: float, side: float, offset: float) -> boo
 		return false
 	var wrapped := fposmod(ratio, 1.0)
 	var distance := wrapped * length
-	return _barrier_conflicts_with_other_track(_sample_frame(distance), side, offset, distance)
+	return barrier_conflicts(sample_frame(distance), side, offset, distance)
 
-func _barrier_conflicts_with_other_track(
+func barrier_conflicts(
 	frame: Dictionary,
 	side: float,
 	offset: float,
@@ -936,173 +681,3 @@ func _barrier_conflicts_with_other_track(
 	# surface or curb envelope. This matters where the PRO layout folds back
 	# alongside itself near the late-lap hairpin.
 	return flat_distance < road_half_width + curb_width + 1.25
-
-func _build_guardrails() -> void:
-	var old := get_node_or_null("Guardrails")
-	if old:
-		old.free()
-
-	var root := Node3D.new()
-	root.name = "Guardrails"
-	add_child(root)
-
-	var length := get_length()
-
-	# Main circuit rails remain visible on both sides. The right side has only two
-	# controlled openings where the pit lane physically joins/leaves the circuit.
-	var visual_spacing := 4.0 if active_layout == "red_blue_pro" else 2.4
-	var visual_segments := int(ceil(length / visual_spacing))
-	var visual_transforms: Array[Transform3D] = []
-	var panel_red_transforms: Array[Transform3D] = []
-	var panel_white_transforms: Array[Transform3D] = []
-
-	for i in range(visual_segments):
-		var distance := minf((float(i) + 0.5) * visual_spacing, length - 0.01)
-		var ratio := distance / maxf(length, 0.001)
-		var frame := _sample_frame(distance)
-		var base_offset := _base_barrier_offset_at_ratio(ratio)
-
-		if not _barrier_conflicts_with_other_track(frame, -1.0, base_offset, distance):
-			visual_transforms.append(_barrier_transform(frame, -1.0, base_offset, 0.42))
-
-		if not _pit_gate_ratio(ratio) and not _barrier_conflicts_with_other_track(frame, 1.0, base_offset, distance):
-			visual_transforms.append(_barrier_transform(frame, 1.0, base_offset, 0.42))
-
-		if _pit_active_ratio(ratio):
-			var outer_offset := get_barrier_offset(1.0, ratio)
-			if outer_offset > base_offset + 0.6 and not _barrier_conflicts_with_other_track(frame, 1.0, outer_offset, distance):
-				visual_transforms.append(_barrier_transform(frame, 1.0, outer_offset, 0.42))
-
-		# High-load corner exteriors get red/white impact panels in front of the
-		# metallic rail. This breaks the visual repetition and makes braking zones
-		# readable from the chase camera without changing collision geometry.
-		var curve_strength := _curve_strength_at_distance(distance)
-		if curve_strength > 0.62:
-			var signed_curve := _signed_curvature_at_distance(distance)
-			var outside_side := 1.0 if signed_curve >= 0.0 else -1.0
-			if not _barrier_conflicts_with_other_track(frame, outside_side, base_offset - 0.16, distance):
-				var panel_transform := _barrier_transform(frame, outside_side, base_offset - 0.16, 0.50)
-				if int(floor(distance / 4.0)) % 2 == 0:
-					panel_red_transforms.append(panel_transform)
-				else:
-					panel_white_transforms.append(panel_transform)
-
-	var rail_mesh := BoxMesh.new()
-	rail_mesh.size = Vector3(0.20, 0.86, visual_spacing + 0.45)
-	var rail_material := StandardMaterial3D.new()
-	rail_material.albedo_color = Color("#69757c")
-	rail_material.metallic = 0.52
-	rail_material.roughness = 0.36
-	rail_mesh.material = rail_material
-
-	var multimesh := MultiMesh.new()
-	multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	multimesh.mesh = rail_mesh
-	multimesh.instance_count = visual_transforms.size()
-	for i in range(visual_transforms.size()):
-		multimesh.set_instance_transform(i, visual_transforms[i])
-
-	var visual_instance := MultiMeshInstance3D.new()
-	visual_instance.name = "GuardrailVisual"
-	visual_instance.multimesh = multimesh
-	root.add_child(visual_instance)
-
-	_add_corner_panel_multimesh(root, "CornerPanelsRed", panel_red_transforms, Color("#c9353f"), visual_spacing)
-	_add_corner_panel_multimesh(root, "CornerPanelsWhite", panel_white_transforms, Color("#ece9df"), visual_spacing)
-
-	# Physical enclosure uses overlapping short boxes. This prevents collision gaps
-	# even through high-curvature sections and banking transitions.
-	var body := StaticBody3D.new()
-	body.name = "GuardrailCollision"
-	root.add_child(body)
-
-	var collision_spacing := 3.0 if active_layout == "red_blue_pro" else 1.65
-	var collision_segments := int(ceil(length / collision_spacing))
-	for i in range(collision_segments):
-		var distance := minf((float(i) + 0.5) * collision_spacing, length - 0.01)
-		var ratio := distance / maxf(length, 0.001)
-		var frame := _sample_frame(distance)
-		var base_offset := _base_barrier_offset_at_ratio(ratio)
-
-		if not _barrier_conflicts_with_other_track(frame, -1.0, base_offset, distance):
-			_add_barrier_collision(body, frame, -1.0, base_offset, collision_spacing, "L", i)
-
-		if not _pit_gate_ratio(ratio) and not _barrier_conflicts_with_other_track(frame, 1.0, base_offset, distance):
-			_add_barrier_collision(body, frame, 1.0, base_offset, collision_spacing, "R", i)
-
-		if _pit_active_ratio(ratio):
-			var outer_offset := get_barrier_offset(1.0, ratio)
-			if outer_offset > base_offset + 0.6 and not _barrier_conflicts_with_other_track(frame, 1.0, outer_offset, distance):
-				_add_barrier_collision(body, frame, 1.0, outer_offset, collision_spacing, "PIT_R", i)
-
-func _add_corner_panel_multimesh(
-	root: Node3D,
-	name_value: String,
-	transforms: Array[Transform3D],
-	color: Color,
-	spacing: float
-) -> void:
-	if transforms.is_empty():
-		return
-	var panel_mesh := BoxMesh.new()
-	panel_mesh.size = Vector3(0.28, 1.02, spacing + 0.32)
-	var panel_material := StandardMaterial3D.new()
-	panel_material.albedo_color = color
-	panel_material.roughness = 0.58
-	panel_material.metallic = 0.06
-	panel_mesh.material = panel_material
-
-	var panel_multi := MultiMesh.new()
-	panel_multi.transform_format = MultiMesh.TRANSFORM_3D
-	panel_multi.mesh = panel_mesh
-	panel_multi.instance_count = transforms.size()
-	for i in range(transforms.size()):
-		panel_multi.set_instance_transform(i, transforms[i])
-
-	var instance := MultiMeshInstance3D.new()
-	instance.name = name_value
-	instance.multimesh = panel_multi
-	root.add_child(instance)
-
-func _add_barrier_collision(
-	body: StaticBody3D,
-	frame: Dictionary,
-	side: float,
-	offset: float,
-	spacing: float,
-	label: String,
-	index: int
-) -> void:
-	var shape_node := CollisionShape3D.new()
-	shape_node.name = "Barrier_%s_%04d" % [label, index]
-	var shape := BoxShape3D.new()
-	shape.size = Vector3(0.48, 1.30, spacing + 0.72)
-	shape_node.shape = shape
-	shape_node.transform = _barrier_transform(frame, side, offset, 0.64)
-	body.add_child(shape_node)
-
-func _build_start_line() -> void:
-	var old := get_node_or_null("StartLine")
-	if old:
-		old.free()
-
-	var transform := get_world_transform_at_ratio(0.0)
-	var root := Node3D.new()
-	root.name = "StartLine"
-	root.global_transform = transform
-	add_child(root)
-
-	var cell := 0.75
-	var columns := int((road_half_width * 2.0) / cell)
-	for row in range(2):
-		for column in range(columns):
-			var tile := MeshInstance3D.new()
-			var mesh := BoxMesh.new()
-			mesh.size = Vector3(cell, 0.04, cell)
-			tile.mesh = mesh
-			var material := StandardMaterial3D.new()
-			material.albedo_color = Color.WHITE if (row + column) % 2 == 0 else Color("#121212")
-			material.roughness = 0.8
-			tile.material_override = material
-			tile.position = Vector3(-road_half_width + cell*0.5 + float(column)*cell, 0.08, (float(row)-0.5)*cell)
-			root.add_child(tile)

@@ -39,6 +39,7 @@ Son scripts de este repositorio, no funciones de Git, Godot ni del agente. En Wi
 
 ## Reglas
 - No edites archivos del otro departamento. Si hace falta, acuérdalo en un issue y añade `Coordinación: #N` al PR.
+- `presentation/` y `gameplay/` no se llaman entre sí: se comunican con los contratos de `core/contracts/` (`docs/CONTRACTS.md`). La CI lo comprueba.
 - Los cambios visuales no alteran la física; los de jugabilidad no rompen la presentación.
 - No trabajes en `main`, no hagas force push y no fusiones PR sin la revisión del otro desarrollador.
 - Conserva los `.uid` y `.import`. Al mover un script, mueve también su `.uid`. Respeta mayúsculas y minúsculas: Linux las distingue.

@@ -13,7 +13,7 @@ func _init() -> void:
 
 	var track := world.get_node_or_null("RedBlueCircuitPRO") as TrackSpline
 	var player := world.get_node_or_null("PlayerCar") as ArcadeCarController3D
-	var rain := world.get_node_or_null("RainField") as GPUParticles3D
+	var rain := world.get_node_or_null("WeatherEffects/RainField") as GPUParticles3D
 	var safe := world.get_node_or_null("SafeTrackside") as Node3D
 	assert(track != null, "Track missing")
 	assert(player != null, "Player missing")
@@ -30,8 +30,8 @@ func _init() -> void:
 
 	assert(world.set_time_of_day("night"), "Night preset rejected")
 	await process_frame
-	var headlight_l := player.get_node_or_null("VehicleDetailRig/HeadlightL") as SpotLight3D
-	var headlight_r := player.get_node_or_null("VehicleDetailRig/HeadlightR") as SpotLight3D
+	var headlight_l := player.get_node_or_null("VehiclePresenter/VehicleDetailRig/HeadlightL") as SpotLight3D
+	var headlight_r := player.get_node_or_null("VehiclePresenter/VehicleDetailRig/HeadlightR") as SpotLight3D
 	assert(headlight_l != null and headlight_r != null, "Headlights missing")
 	assert(headlight_l.light_energy >= 10.0 and headlight_r.light_energy >= 10.0, "Night headlights too weak")
 
@@ -46,16 +46,17 @@ func _init() -> void:
 	assert(float(wet.surface_wetness) >= 0.99, "Track wetness did not follow rain")
 	assert(rain.emitting and rain.amount_ratio >= 0.99, "Rain particles not active")
 
-	var road := track.get_node_or_null("RoadMesh/Road") as MeshInstance3D
+	var road := track.get_node_or_null("TrackVisuals/RoadMesh/Road") as MeshInstance3D
 	assert(road != null and road.material_override is ShaderMaterial, "Road shader material missing")
 	var wet_shader := road.material_override as ShaderMaterial
 	assert(float(wet_shader.get_shader_parameter("wetness")) >= 0.99, "Road wetness shader parameter missing")
 
-	var spray := player.get_node_or_null("WetSprayGPU") as GPUParticles3D
+	var spray := player.get_node_or_null("VehiclePresenter/VehicleEffects/WetSprayGPU") as GPUParticles3D
 	assert(spray != null, "Wet spray emitter missing")
 	player.longitudinal_speed = 30.0
 	player.speed_kmh = 108.0
-	player._update_effects(0.016)
+	player.publish_state()
+	player.get_node("VehiclePresenter/VehicleEffects")._update_effects(0.016)
 	assert(spray.emitting, "Wet spray did not activate at speed")
 
 	assert(is_equal_approx(player.acceleration, original_accel), "Weather changed acceleration physics")

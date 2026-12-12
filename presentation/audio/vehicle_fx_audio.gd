@@ -1,7 +1,7 @@
 class_name VehicleFxAudio3D
 extends AudioStreamPlayer3D
 
-var car: ArcadeCarController3D
+var state: VehicleState
 var playback: AudioStreamGeneratorPlayback
 var sample_rate: float = 22050.0
 var phase: float = 0.0
@@ -26,29 +26,29 @@ func trigger_impact(strength: float) -> void:
 	impact_envelope = maxf(impact_envelope, clampf(strength, 0.0, 1.0))
 
 func _process(_delta: float) -> void:
-	if car == null or playback == null:
+	if state == null or playback == null:
 		return
 
-	if car.is_shifting and not _was_shifting:
+	if state.is_shifting and not _was_shifting:
 		shift_envelope = 1.0
-	_was_shifting = car.is_shifting
+	_was_shifting = state.is_shifting
 
 	var available := playback.get_frames_available()
 	if available <= 0:
 		return
 
-	var drift_gain := clampf(car.drift_intensity, 0.0, 1.0)
-	var brake_squeal := 0.30 if car.brake_input > 0.70 and car.speed_kmh > 42.0 else 0.0
+	var drift_gain := clampf(state.drift_intensity, 0.0, 1.0)
+	var brake_squeal := 0.30 if state.brake_input > 0.70 and state.speed_kmh > 42.0 else 0.0
 	var tire_gain := maxf(drift_gain, brake_squeal)
-	var offroad_gain := clampf(car.speed_kmh / 100.0, 0.0, 1.0) if car.is_offroad else 0.0
-	var road_gain := clampf(car.speed_kmh / 165.0, 0.0, 1.0)
+	var offroad_gain := clampf(state.speed_kmh / 100.0, 0.0, 1.0) if state.is_offroad else 0.0
+	var road_gain := clampf(state.speed_kmh / 165.0, 0.0, 1.0)
 	var wind_gain := pow(road_gain, 1.55)
 
 	for _i in range(available):
 		noise_state = int((noise_state * 1103515245 + 12345) & 0x7fffffff)
 		var noise := (float(noise_state) / 1073741824.0) - 1.0
-		phase = fmod(phase + TAU * (455.0 + car.speed_kmh * 2.8) / sample_rate, TAU)
-		wind_phase = fmod(wind_phase + TAU * (82.0 + car.speed_kmh * 0.65) / sample_rate, TAU)
+		phase = fmod(phase + TAU * (455.0 + state.speed_kmh * 2.8) / sample_rate, TAU)
+		wind_phase = fmod(wind_phase + TAU * (82.0 + state.speed_kmh * 0.65) / sample_rate, TAU)
 
 		var squeal := (
 			sin(phase) * 0.58

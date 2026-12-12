@@ -11,13 +11,15 @@ concurrency:
   cancel-in-progress: true
 jobs:
   static:
-    name: Recursos
+    name: Recursos y arquitectura
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - name: Referencias a recursos, UID y capitalización
         run: python3 tools/ci/check_resources.py
+      - name: Dependencias entre departamentos
+        run: python3 tools/ci/check_architecture.py
 
   tests:
     name: ${{ matrix.suite }} (${{ matrix.os }})

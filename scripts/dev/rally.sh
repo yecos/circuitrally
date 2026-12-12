@@ -148,10 +148,11 @@ integrar() {
   trap "git worktree remove --force '$copy'" EXIT
   for pr in "$@"; do
     [[ "$pr" =~ ^[0-9]+$ ]] || die "número de PR no válido: $pr"
-    git fetch --quiet origin "pull/$pr/head"
+    # Se descarga desde la copia: cada worktree tiene su propio FETCH_HEAD.
+    git -C "$copy" fetch --quiet origin "pull/$pr/head" || die "no se pudo descargar el PR #$pr"
     if ! git -C "$copy" merge --quiet --no-edit FETCH_HEAD; then
       git -C "$copy" diff --name-only --diff-filter=U
-      die "el PR #$pr tiene conflictos con la integración"
+      die "el PR #$pr no se puede combinar con la integración"
     fi
     echo "Integrado #$pr"
   done

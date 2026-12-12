@@ -8,6 +8,7 @@ func _init() -> void:
 
 	var track := TrackSpline.new()
 	track.name = "AITestTrack"
+	TrackBarriers3D.attach(track)
 	world.add_child(track)
 	await process_frame
 	await physics_frame
