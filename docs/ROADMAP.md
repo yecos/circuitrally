@@ -1,6 +1,18 @@
-# Roadmap inicial propuesto
-1. Validar configuración y juego en ambos sistemas.
-2. Establecer línea base de físicas, IA y rendimiento.
-3. Acordar dirección artística y alcance jugable.
-4. Iterar por tareas independientes y PR revisados.
-5. Automatizar exportaciones una vez definidos presets y probadas las plantillas.
+# Hoja de ruta
+
+El detalle y el estado están en el [tablero](https://github.com/users/yecos/projects/2).
+
+## v7.3 — Arquitectura modular
+Dos personas pueden trabajar a la vez sin tocar los mismos archivos. No cambia el juego.
+- Contratos y separación de módulos: INT-01 a INT-04.
+- Escenas de desarrollo: INT-05.
+- Exportaciones y cierre correcto: INT-07 e INT-08.
+- Prueba conjunta en ambos equipos: INT-06.
+
+## v8.0 — Arte y conducción (propuesta)
+Pendiente de acordar el alcance en #4.
+- Arte: identidad visual primero (ART-01); después vehículos, circuito, luz, sonido e interfaz.
+- Jugabilidad: medir la conducción primero (GAME-01); después controles, física, colisiones, rivales y reglas.
+
+## Sin fecha
+Modos de juego (GAME-08), progresión y multijugador (GAME-09). Solo planificación hasta acordar el alcance.

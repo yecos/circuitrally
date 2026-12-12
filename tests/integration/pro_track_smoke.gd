@@ -7,6 +7,7 @@ func _init() -> void:
 	var track := TrackSpline.new()
 	track.name = "RedBlueCircuitPROTest"
 	track.auto_build_layout = "red_blue_pro"
+	TrackBarriers3D.attach(track)
 	host.add_child(track)
 
 	await process_frame
@@ -36,10 +37,10 @@ func _init() -> void:
 			var runoff_height := track.get_drivable_surface_height(runoff_point)
 			var shoulder_height := track.get_drivable_surface_height(shoulder_point)
 			assert(is_finite(runoff_height) and is_finite(shoulder_height), "Surface height became invalid")
-			var terrain_height := TerrainBuilder3D.height_at(runoff_point.x, runoff_point.z)
+			var terrain_height := TerrainProfile.height_at(runoff_point.x, runoff_point.z)
 			assert(runoff_height > terrain_height + 0.03, "Terrain can clip through the runoff surface")
 
-	var collision_body := track.get_node_or_null("Guardrails/GuardrailCollision") as StaticBody3D
+	var collision_body := track.get_node_or_null("TrackBarriers/GuardrailCollision") as StaticBody3D
 	assert(collision_body != null, "PRO guardrail collision body missing")
 	assert(collision_body.get_child_count() > 1500, "PRO circuit needs continuous physical barriers")
 

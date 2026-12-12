@@ -77,18 +77,18 @@ func _init() -> void:
 	var arms := safe.get_node_or_null("ProPitComplex/PitCrew/PitCrewArms") as MultiMeshInstance3D
 	assert(bodies != null and helmets != null and arms != null, "Pit crew layers missing")
 	assert(arms.multimesh.instance_count >= 28, "Pit crew arm layer incomplete")
-	assert(world._pit_crew_body_bases.size() >= 14, "Pit crew base transforms missing")
-	var body_base: Transform3D = world._pit_crew_body_bases[0]
-	var body_at_a: Transform3D = world._pit_crew_transform(body_base, 0, 0.25, false, 1.0)
-	var body_at_b: Transform3D = world._pit_crew_transform(body_base, 0, 1.75, false, 1.0)
+	assert(world.trackside._pit_crew_body_bases.size() >= 14, "Pit crew base transforms missing")
+	var body_base: Transform3D = world.trackside._pit_crew_body_bases[0]
+	var body_at_a: Transform3D = world.trackside._pit_crew_transform(body_base, 0, 0.25, false, 1.0)
+	var body_at_b: Transform3D = world.trackside._pit_crew_transform(body_base, 0, 1.75, false, 1.0)
 	assert(body_at_a.origin.distance_to(body_at_b.origin) > 0.001, "Pit crew animation function is static")
-	world._animate_pit_crew(1.75)
+	world.trackside._animate_pit_crew(1.75)
 
 	# Lightning + procedural thunder.
 	world.set_rain_intensity(1.0)
 	world.trigger_lightning(1.0)
-	var lightning := world.get_node_or_null("LightningFlash") as DirectionalLight3D
-	var storm_audio := world.get_node_or_null("StormAudio") as StormAudio
+	var lightning := world.get_node_or_null("WeatherEffects/LightningFlash") as DirectionalLight3D
+	var storm_audio := world.get_node_or_null("WeatherEffects/StormAudio") as StormAudio
 	assert(lightning != null and lightning.light_energy >= 4.0, "Lightning flash missing")
 	assert(storm_audio != null and storm_audio.thunder_envelope > 0.9, "Thunder envelope did not trigger")
 
@@ -100,6 +100,7 @@ func _init() -> void:
 		frame.origin += Vector3.UP * player.ride_height
 		player.global_transform = frame
 		player.speed_kmh = 105.0 + float(i % 12)
+		player.publish_state()
 		replay._record_frame()
 
 	replay.start_replay()
@@ -116,10 +117,12 @@ func _init() -> void:
 	assert(not player.input_enabled, "Replay leaked manual control into pre-race grid state")
 
 	# Wet-weather rear lights remain visible even without brake input.
-	player.set_environment_visuals(1.0, 0.0)
+	var presenter := player.get_node("VehiclePresenter") as VehiclePresenter3D
+	presenter.set_environment_visuals(1.0, 0.0)
 	player.brake_input = 0.0
-	player._update_visuals(0.016)
-	assert(player._brake_light_material.emission_energy_multiplier > 1.0, "Wet-weather rear visibility light missing")
+	player.publish_state()
+	presenter._update_visuals(0.016)
+	assert(presenter._brake_light_material.emission_energy_multiplier > 1.0, "Wet-weather rear visibility light missing")
 
 	print(
 		"HGE_RACE_EVENT_OK phase=", race_snapshot.race_phase,

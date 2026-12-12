@@ -1,0 +1,20 @@
+# Responsables de Circuit Rally. La última regla que coincide es la que se aplica.
+# GitHub lo usa para solicitar revisiones y tools/ci/check_ownership.py para detectar
+# cambios cruzados. No impide editar. Explicación: docs/OWNERSHIP.md
+
+# Compartido por defecto: core/, scenes/, project.godot, .github/, tools/, docs/...
+*                                   @yecos @niyes112
+
+# Arte, presentación y audio
+/presentation/                      @yecos
+/assets/                            @yecos
+/tests/presentation/                @yecos
+/tools/generate_assets_blender.py   @yecos
+/scenes/development/art_studio*     @yecos
+/docs/ART_DIRECTION.md              @yecos
+
+# Jugabilidad
+/gameplay/                          @niyes112
+/tests/gameplay/                    @niyes112
+/scenes/development/gameplay_lab*   @niyes112
+/docs/GAME_DESIGN.md                @niyes112

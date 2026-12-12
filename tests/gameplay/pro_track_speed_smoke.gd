@@ -9,6 +9,7 @@ func _init() -> void:
 	var track := TrackSpline.new()
 	track.name = "RedBlueCircuitPRO"
 	track.auto_build_layout = "red_blue_pro"
+	TrackBarriers3D.attach(track)
 	world.add_child(track)
 	await process_frame
 	await physics_frame

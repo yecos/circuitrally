@@ -1,0 +1,207 @@
+class_name VehiclePresenter3D
+extends Node3D
+## Aspecto, luces, sonido y efectos de un vehículo.
+##
+## Se coloca como hijo del nodo que mueve la simulación y solo lee VehicleState, así
+## que el mismo presentador sirve en carrera y en Art Studio.
+
+const GROUP := &"vehicle_presenters"
+
+var state: VehicleState
+## Opcional: permite inclinar el coche con el peralte y apoyar las marcas en la pista.
+var track: TrackSpline
+var body_color: Color = Color("#ef3f51")
+var accent_color: Color = Color("#f6f4ed")
+var effects: VehicleEffects3D
+
+var _visual: Node3D
+var _visual_detail_rig: Node3D
+var _wheel_nodes: Array[Node3D] = []
+var _weather_wetness: float = 0.0
+var _night_factor: float = 0.0
+var _headlight_lights: Array[SpotLight3D] = []
+var _fx_audio: VehicleFxAudio3D
+var _brake_light_material: StandardMaterial3D
+var _headlight_material: StandardMaterial3D
+
+## Crea el presentador de un vehículo y lo añade a su nodo.
+static func attach(
+	vehicle: Node3D,
+	vehicle_state: VehicleState,
+	color: Color,
+	track_data: TrackSpline = null
+) -> VehiclePresenter3D:
+	var presenter := VehiclePresenter3D.new()
+	presenter.name = "VehiclePresenter"
+	presenter.state = vehicle_state
+	presenter.body_color = color
+	presenter.track = track_data
+	vehicle.add_child(presenter)
+	return presenter
+
+func _ready() -> void:
+	add_to_group(GROUP)
+	_build_visual()
+	_build_visual_details()
+	effects = VehicleEffects3D.new()
+	effects.name = "VehicleEffects"
+	effects.state = state
+	effects.track = track
+	add_child(effects)
+	_build_audio()
+	state.impact_registered.connect(_on_impact_registered)
+
+func _physics_process(delta: float) -> void:
+	if state.active:
+		_update_visuals(delta)
+
+func _on_impact_registered(impact_speed_mps: float, _impulse_ns: float) -> void:
+	var strength := clampf(impact_speed_mps / 24.0, 0.08, 1.0)
+	_fx_audio.trigger_impact(strength)
+	if impact_speed_mps > 2.0:
+		effects.spawn_sparks(clampf(strength, 0.18, 1.0))
+
+func _build_visual() -> void:
+	var built: Dictionary = RaceCarVisual3D.build(self, body_color, accent_color)
+	_visual = built.root as Node3D
+	_wheel_nodes.clear()
+	for wheel in built.wheels:
+		_wheel_nodes.append(wheel as Node3D)
+
+func _build_visual_details() -> void:
+	_visual_detail_rig = Node3D.new()
+	_visual_detail_rig.name = "VehicleDetailRig"
+	add_child(_visual_detail_rig)
+
+	_headlight_material = StandardMaterial3D.new()
+	_headlight_material.albedo_color = Color("#fff4d8")
+	_headlight_material.roughness = 0.12
+	_headlight_material.metallic = 0.08
+	_headlight_material.emission_enabled = true
+	_headlight_material.emission = Color("#fff0bd")
+	_headlight_material.emission_energy_multiplier = 1.8
+
+	_brake_light_material = StandardMaterial3D.new()
+	_brake_light_material.albedo_color = Color("#8f101d")
+	_brake_light_material.roughness = 0.18
+	_brake_light_material.metallic = 0.06
+	_brake_light_material.emission_enabled = true
+	_brake_light_material.emission = Color("#ff2438")
+	_brake_light_material.emission_energy_multiplier = 0.75
+
+	var carbon := RaceCarVisual3D.material(Color("#0d1116"), 0.42, 0.22)
+	for side in [-1.0, 1.0]:
+		_visual_detail_rig.add_child(
+			RaceCarVisual3D.box(
+				Vector3(0.42, 0.095, 0.055),
+				Vector3(0.43 * side, 0.54, -1.49),
+				_headlight_material
+			)
+		)
+		var headlight := SpotLight3D.new()
+		headlight.name = "HeadlightL" if side < 0.0 else "HeadlightR"
+		headlight.position = Vector3(0.43 * side, 0.54, -1.54)
+		headlight.rotation_degrees = Vector3(-5.0, 0.0, 0.0)
+		headlight.light_color = Color("#fff0c8")
+		headlight.light_energy = 0.0
+		headlight.spot_range = 42.0
+		headlight.spot_angle = 31.0
+		headlight.spot_attenuation = 1.35
+		headlight.shadow_enabled = false
+		_visual_detail_rig.add_child(headlight)
+		_headlight_lights.append(headlight)
+
+		_visual_detail_rig.add_child(
+			RaceCarVisual3D.box(
+				Vector3(0.38, 0.085, 0.055),
+				Vector3(0.45 * side, 0.52, 1.49),
+				_brake_light_material
+			)
+		)
+
+	# A compact center rain/brake light and a low diffuser edge make the rear
+	# silhouette readable during braking and drift without replacing the GT mesh.
+	_visual_detail_rig.add_child(
+		RaceCarVisual3D.box(
+			Vector3(0.18, 0.07, 0.045),
+			Vector3(0.0, 0.45, 1.51),
+			_brake_light_material
+		)
+	)
+	_visual_detail_rig.add_child(
+		RaceCarVisual3D.box(
+			Vector3(1.44, 0.055, 0.12),
+			Vector3(0.0, 0.19, 1.47),
+			carbon
+		)
+	)
+
+func _build_audio() -> void:
+	var engine_audio := EngineAudio3D.new()
+	engine_audio.name = "EngineAudio"
+	engine_audio.state = state
+	add_child(engine_audio)
+
+	_fx_audio = VehicleFxAudio3D.new()
+	_fx_audio.name = "TiresAndImpactAudio"
+	_fx_audio.state = state
+	add_child(_fx_audio)
+
+func set_environment_visuals(wetness: float, night_factor: float) -> void:
+	_weather_wetness = clampf(wetness, 0.0, 1.0)
+	if effects:
+		effects.wetness = _weather_wetness
+	_night_factor = clampf(night_factor, 0.0, 1.0)
+	for headlight in _headlight_lights:
+		if not is_instance_valid(headlight):
+			continue
+		headlight.visible = _night_factor > 0.04
+		headlight.light_energy = lerpf(0.0, 11.5, _night_factor)
+		headlight.spot_range = lerpf(30.0, 62.0, _night_factor)
+
+func _update_visuals(delta: float) -> void:
+	if _visual == null:
+		return
+
+	var bank_roll := deg_to_rad(track.get_bank_degrees_at_world(global_position)) if track != null else 0.0
+	var body_roll := clampf(-state.lateral_accel_g * 0.045, -0.10, 0.10)
+	var shift_pitch := -state.shift_kick * 0.035
+	var accel_pitch := clampf(-state.longitudinal_accel_g * 0.025, -0.055, 0.055)
+	var target_roll := bank_roll + body_roll
+	var target_pitch := accel_pitch + shift_pitch
+
+	_visual.rotation.z = lerpf(_visual.rotation.z, target_roll, 1.0 - exp(-8.0 * delta))
+	_visual.rotation.x = lerpf(_visual.rotation.x, target_pitch, 1.0 - exp(-9.5 * delta))
+	if _visual_detail_rig:
+		_visual_detail_rig.rotation.z = _visual.rotation.z
+		_visual_detail_rig.rotation.x = _visual.rotation.x
+
+	if _brake_light_material:
+		var rain_visibility := _weather_wetness * 0.34
+		var brake_glow := clampf(
+			maxf(
+				state.brake_input + (0.35 if state.is_shifting and state.longitudinal_accel_g < -0.05 else 0.0),
+				rain_visibility
+			),
+			0.0,
+			1.0
+		)
+		_brake_light_material.emission_energy_multiplier = lerpf(0.75, 5.2, brake_glow)
+		_brake_light_material.albedo_color = Color("#8f101d").lerp(Color("#ff3042"), brake_glow)
+	if _headlight_material:
+		_headlight_material.emission_energy_multiplier = (
+			lerpf(1.7, 2.6, clampf(state.speed_kmh / 160.0, 0.0, 1.0))
+			+ _night_factor * 2.8
+		)
+
+	var steer_angle := deg_to_rad(state.steering_angle_deg)
+	for i in range(_wheel_nodes.size()):
+		var wheel := _wheel_nodes[i]
+		var is_front := i < 2
+		var wheel_steer := -steer_angle if is_front else 0.0
+		wheel.rotation.y = lerpf(wheel.rotation.y, wheel_steer, 1.0 - exp(-14.0 * delta))
+		wheel.rotation.x += state.wheel_angular_speed * delta
+
+		var suspension_load := absf(state.lateral_accel_g) * 0.014 + absf(state.longitudinal_accel_g) * 0.010
+		var suspension_wave := sin(Time.get_ticks_msec() * 0.013 + float(i)) * 0.010
+		wheel.position.y = 0.28 + suspension_wave - suspension_load * (1.0 if i % 2 == 0 else -1.0)
