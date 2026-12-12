@@ -14,5 +14,8 @@ Pendiente de acordar el alcance en #4.
 - Arte: identidad visual primero (ART-01); después vehículos, circuito, luz, sonido e interfaz.
 - Jugabilidad: medir la conducción primero (GAME-01); después controles, física, colisiones, rivales y reglas.
 
+## Valle Andino Rally
+Ruta de montaña de punto a punto de 25 km. Épica #38, fases #39 a #50. Diseño técnico: [VALLE_ANDINO_RALLY.md](VALLE_ANDINO_RALLY.md).
+
 ## Sin fecha
 Modos de juego (GAME-08), progresión y multijugador (GAME-09). Solo planificación hasta acordar el alcance.

@@ -1,0 +1,228 @@
+# Valle Andino Rally — diseño técnico
+
+Primer escenario principal de Circuit Rally: una ruta de montaña de punto a punto de 25 km inspirada en los Andes colombianos. Épica: #38. El circuito cerrado actual se conserva como pista de entrenamiento y pruebas.
+
+## Estado
+
+| Fase | Issue | Responsable | Estado |
+| --- | --- | --- | --- |
+| F1 Auditoría y diseño técnico | #39 | yecos (integración) | Este documento |
+| F2 Datos del trazado y ruta 3D de 25 km | #40 | yecos (integración) | Hecha: recorrible con la física actual |
+| F3 Terreno adaptado a la carretera | #41 | yecos (integración) | Pendiente. Hoy: terreno provisional continuo |
+| F4A Mallas de carretera y terreno por segmento | #42 | yecos (arte) | Pendiente |
+| F4B Colisiones y barreras de la ruta abierta | #43 | niyes112 (jugabilidad) | Pendiente |
+| F5 Streaming de segmentos | #44 | integración | Pendiente |
+| F6 Carreras de punto a punto | #45 | niyes112 (jugabilidad) | Pendiente |
+| F7 Rally Track Studio y minimapa | #46 | integración | Pendiente. Hoy: informe e imagen por línea de comandos |
+| F8 Catálogos de assets | #47 | yecos (arte) | Pendiente |
+| F9 Copiloto | #48 | integración + arte | Pendiente. Los datos (curvas, eventos) ya existen |
+| F10 Vehículos GT, pruebas y optimización | #49 | integración | Pendiente. Depende de PR #51 |
+| Física en pendientes y rutas abiertas | #50 | niyes112 (jugabilidad) | Pendiente |
+
+## La ruta medida
+
+Valores de `tools/dev/rally_route_report.gd` sobre `core/track_data/rally/valle_andino.json`. La prueba `tests/integration/rally_route_smoke.gd` los vuelve a comprobar en cada PR.
+
+| Dato | Objetivo | Medido |
+| --- | --- | --- |
+| Longitud de salida a meta (polilínea 3D) | 25.000 m | 25.000,4 m |
+| Zona de desaceleración tras la meta | — | 340 m |
+| Curvas | ~120 | 120: 10 horquillas, 12 lentas, 43 medias, 55 rápidas |
+| Radio mínimo | — | 13 m (horquilla) |
+| Ancho | 6,5 a 11 m | 7,0 a 11,0 m |
+| Altitud salida / máxima / meta | 1.450 / 2.300 / 1.480 m | 1.450,0 / 2.300,0 (km 14,2) / 1.480,0 m |
+| Pendiente máxima (ventana de 20 m) | físicamente coherente | 12,4 % en una rasante del km 23,7; 48 m por encima del 12 % |
+| Peralte máximo | — | 8° en horquillas, 6° en el resto |
+| Cruces no intencionados / discontinuidades | 0 | 0 / 0 |
+| Extensión en planta | — | 9,5 × 9,1 km, 850 m de desnivel |
+| Tiempo con la física actual (piloto automático, objetivo 30 m/s) | 12 a 18 min | 16:57, sin salidas de pista ni recuperaciones |
+| Construcción de la ruta | — | ~1,8 s, 12.733 muestras cada 2 m |
+| Consulta de distancia (`distance_at`) | — | ~59 µs en GDScript |
+
+| Sector | Km | Longitud | Altitud | Bioma | Ancho | Curvas | Carácter |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 01 Pueblo Andino | 0–3,5 | 3.500 m | 1.450 → 1.490 | `andean_town` | 8,5 (9,5 en la salida) | 17 | Salida, plaza adoquinada, esquinas urbanas de 16–25 m, salida progresiva a carretera |
+| 02 Ruta del Café | 3,5–8 | 4.500 m | 1.490 → 1.760 | `coffee_hills` | 7,5 | 21 | Curvas rápidas enlazadas de 80–250 m, rectas cortas y medias, rasantes suaves |
+| 03 Ascenso del Cóndor | 8–13 | 5.000 m | 1.760 → 2.200 | `andean_slopes` | 7,0 (7,5 en horquillas) | 25 | Escalera de 10 horquillas con muros y guardarraíles, miradores y eses. El más técnico |
+| 04 Cumbre de la Niebla | 13–17 | 4.000 m | 2.200 → 2.300 → 2.150 | `paramo` | 7,0 | 19 | Punto más alto, dos túneles, curvas medias, miradores |
+| 05 Descenso del Abismo | 17–21,5 | 4.500 m | 2.150 → 1.776 | `canyon` | 8,5 (10–11 en adelantamientos) | 18 | Rectas rápidas, tres puentes, frenadas fuertes tras recta, barreras sobre barrancos |
+| 06 Bosque Esmeralda | 21,5–25 | 3.500 m | 1.776 → 1.480 | `cloud_forest` | 7,2 | 20 | Curvas enlazadas técnicas, último tramo rápido y recta de meta con público |
+
+Para ver la ruta:
+
+    godot --headless --path . --script tools/dev/rally_route_report.gd -- res://core/track_data/rally/valle_andino.json /tmp/valle_andino.png
+    godot --headless --fixed-fps 60 --path . --script tools/dev/rally_full_drive.gd -- 30 5
+
+El primero valida e imprime las estadísticas y dibuja la vista cenital (coloreada por sector, puentes en blanco, túneles en gris oscuro, puntos cada km) y el perfil (en rojo los tramos por encima del 12 %). El segundo conduce los 25 km con un rival en piloto automático y la física actual, más rápido que el tiempo real.
+
+## Arquitectura
+
+```text
+valle_andino.json ──▶ RallyRouteBuilder ──▶ RallyRouteData ──▶ RallyRoute (TrackSpline)
+  (diseño editable)     (determinista)        (muestras 3D,        │  coche, rivales, carrera
+                                               rejilla espacial,    │  (misma interfaz que el
+                                               sectores, curvas,    │   circuito cerrado)
+                                               eventos, segmentos)  │
+                        RallyRouteValidator ◀──────┘                └──▶ futuros: terreno, mallas,
+                                                                         colisiones, streaming,
+                                                                         copiloto, Track Studio
+```
+
+Todo está en `core/track_data/rally/` y no depende de `gameplay/` ni de `presentation/`.
+
+- **`valle_andino.json`** — el diseño. Es la única fuente de verdad del trazado: se edita aquí y se regenera todo lo demás.
+- **`RallyRouteBuilder`** — convierte el diseño en muestras. Sin azar: el mismo diseño produce la misma ruta en cualquier equipo.
+- **`RallyRouteData`** — la ruta muestreada y sus consultas. No crea nodos.
+- **`RallyRouteValidator`** — longitud, sectores, altitudes, pendientes, peraltes, radios, anchos, continuidad e intersecciones, más un tiempo orientativo con un modelo de masa puntual.
+- **`RallyRoute`** — nodo que hereda de `TrackSpline` y responde a la misma interfaz con datos de ruta abierta.
+
+### Por qué `RallyRoute` hereda de `TrackSpline`
+
+El coche (`ArcadeCarController3D`), los rivales (`AIRacer3D`) y la carrera (`RaceManager3D`) tienen `var track: TrackSpline` y solo usan unas pocas llamadas: altura de la calzada, progreso, transformación por fracción y si el coche está en pista. Heredar permite conducir la ruta **sin modificar `gameplay/`**, que es de niyes112. Los cambios que sí necesita la jugabilidad están en #50 y #45.
+
+Diferencias con el circuito cerrado:
+
+| Llamada | Circuito cerrado | `RallyRoute` |
+| --- | --- | --- |
+| `get_length()` | Longitud de la vuelta | Distancia de salida a meta (25.000 m) |
+| `get_progress_ratio()`, `get_world_transform_at_ratio()` | Dan la vuelta (`fposmod`) | Se recortan a 0..1. No hay unión invisible entre meta y salida |
+| `get_drivable_surface_height()` | Calzada y, fuera, `TerrainProfile` | Calzada con peralte, arcén de 1,2 m y terreno de la propia ruta |
+| `contains_surface_corridor()` | Banda alrededor de la pista | Siempre verdadero: el coche nunca consulta el terreno del circuito cerrado |
+| `is_on_track()` | Ancho fijo | Ancho de la muestra |
+| `get_sector_index()` | 1 a 3 por fracción | 1 a 6 según el diseño |
+| Boxes | Calle de boxes | No hay |
+| `set_control_point()` y similares | Editan el trazado | Devuelven `false`: la ruta se edita en su diseño |
+
+Además ofrece llamadas propias por distancia: `stage_length()`, `distance_at(posición, pista)`, `frame_at_distance()`, `transform_at_distance()`, `spawn_transform()`.
+
+`distance_at()` recuerda las últimas consultas cercanas (6 m) y las usa como pista. Así, en una escalera de horquillas o en un cruce a distinto nivel, un vehículo sigue en su tramo aunque otro esté más cerca en línea recta.
+
+### Datos de cada muestra
+
+Cada 2 m de calzada, en `RallyRouteData`:
+
+| Dato | Campo | Unidad |
+| --- | --- | --- |
+| Coordenadas 3D | `positions` | m; `y = altitud − base_altitude` (1.450 m) |
+| Distancia acumulada | `distances` | m, suma de tramos 3D entre muestras |
+| Elevación | `positions[i].y + base_altitude` | m s. n. m. |
+| Curvatura | `curvatures` | 1/m, positiva hacia la derecha (igual que `TrackSpline`) |
+| Rumbo | `headings` | rad, 0 hacia −Z, positivo hacia la derecha |
+| Ancho | `widths` | m, con transiciones de unos 40 m |
+| Peralte | `banks` | grados, positivo si sube el lado derecho |
+| Pendiente | `grades` | fracción (0,08 = 8 %), sobre ±10 m |
+| Superficie | `surface_ids` → `surfaces` | `asphalt`, `cobblestone`, `gravel` |
+| Sector | `sector_ids` | 1 a 6; el bioma está en `sectors` |
+| Marcas | `flags` | puente, túnel, guardarraíl y muro por lado, precipicio por lado, público, adelantamiento, horquilla, rasante, urbano, mirador |
+| Elemento de diseño | `element_ids` | índice del elemento del JSON |
+
+Y por ruta: `sectors`, `curves` (inicio, fin, tipo, sentido, radio, ángulo), `events` (tramos de puente, túnel, público, adelantamiento, mirador y rasante), `spawn_points` (salida, inicio de cada sector y cada km), `segments` (50 de 500 m con su caja envolvente) y `fingerprint()` para comparar equipos.
+
+### Cómo se genera
+
+1. Cada sector es una lista de elementos: rectas (`["S", longitud]`) y curvas (`["L"|"R", radio, ángulo]`). Las curvas llevan clotoides de transición, como una carretera real, para que la curvatura no salte.
+2. La altitud sigue un perfil por puntos clave con interpolación monótona (sin rebotes) y rasantes puntuales. En las curvas cerradas la pendiente baja al 45 % y la diferencia se recupera en el resto del sector: las horquillas son casi llanas, como en las carreteras de montaña.
+3. Se integra la planta paso a paso (0,5 m) y se guarda una muestra cada 2 m.
+4. La longitud se mide sobre la polilínea 3D resultante. Si un sector no mide lo que pide el diseño, se ajustan sus rectas no fijas y se repite (cuatro pasadas como máximo). El ajuste queda en `sector_trim`; el diseño actual ya está consolidado y los ajustes son de ±0,1 %.
+5. Peralte según la curvatura (6° máximo, 8° en horquillas), suavizado en 30 m.
+6. Se detectan curvas, horquillas (radio ≤ 25 m y giro ≥ 120°), rasantes, eventos, puntos de aparición y segmentos.
+
+### Editar el trazado
+
+Hasta que exista Rally Track Studio (#46), se edita el JSON y se comprueba con el informe:
+
+- **Añadir o quitar una curva:** insertar o borrar un elemento. Si la longitud del sector cambia, el generador ajusta sus rectas; el informe muestra el ajuste.
+- **Modificar una curva:** cambiar radio o ángulo. `spiral` fija la longitud de las clotoides.
+- **Elevación:** mover puntos de `elevation.points` o añadir rasantes en `elevation.crests` (`[distancia, altura, longitud]`).
+- **Ancho, superficie y marcas:** opciones `w`, `surface` y `flags` del elemento.
+- **Una recta que no debe cambiar** (salida, puentes): `"fixed": true`.
+
+El validador detecta pendientes excesivas, intersecciones (dos tramos alejados en el recorrido a menos de su ancho más 6 m en planta, salvo puente o túnel con 7 m de separación vertical) y discontinuidades. Track Studio (#46) añadirá la edición visual sobre estos mismos datos.
+
+## Auditoría (F1)
+
+Base auditada: `integration/ci-y-linea-base` (c06240c), que reúne la arquitectura modular aún sin fusionar en `main` (PR #6). La rama de arte `art/yecos/gt-r1-preview` (PR #51) no se ha modificado; F10 la integrará cuando se fusione.
+
+**Lo que ya sirve:** la separación `core/` ↔ `gameplay/` ↔ `presentation/` y el uso de `TrackSpline` como única geometría compartida. La ruta abierta encaja en esa misma frontera.
+
+**Lo que asume un circuito cerrado:**
+
+- `TrackSpline` usa `fposmod` en todas las consultas por fracción: una ruta abierta uniría meta y salida. `RallyRoute` lo resuelve sin tocar `gameplay/`.
+- `Curve3D.get_closest_offset()` recorre todos los puntos: en 25 km serían ~56.000 por consulta, varias veces por coche y fotograma. `RallyRouteData` usa una rejilla espacial de 32 m.
+- `TrackVisuals3D` y `TrackBarriers3D` construyen la pista entera al recibir `track_rebuilt`. Con 25 km no es viable: F4 y F5 construirán por segmentos. **Por eso `RallyRoute` no se monta con `TrackAssembly`.**
+- `TerrainProfile` es una función global del circuito cerrado (alturas de ±2 m alrededor del origen). La ruta tiene su propio terreno (provisional hasta F3).
+
+**Necesidades de jugabilidad** (#50, de niyes112):
+
+- El coche no cabecea con la pendiente (`rotation.x = 0`) y la gravedad no actúa en subidas y bajadas: la velocidad es plana. Hoy la ruta se conduce igual de rápido hacia arriba que hacia abajo.
+- La recuperación del piloto automático salta `ratio + 0.012`: 300 m en 25 km. Debería medirse en metros.
+- La anticipación del piloto automático y de los rivales usa `fposmod`; al final de la ruta, `RallyRoute` la recorta.
+- La adherencia no depende de la superficie; `RallyRouteData` ya la publica por muestra.
+- Con velocidad objetivo alta (48 m/s), el rival termina pero pasa 490 s de 22 min fuera de la calzada: está ajustado para la pista de 14 m del circuito y no para carreteras de 7 m. A 30 m/s no sale nunca.
+- `RaceManager3D` cuenta vueltas y 3 sectores; F6 (#45) añade salida, meta, parciales por sector y distancia restante con nuevos campos de `RaceState`.
+
+## Fases siguientes
+
+### F3 — Terreno (#41)
+
+Función de altura determinista en `core/track_data/` (semilla `seed` del diseño) compartida por física y mallas:
+
+- Relieve base: montañas y valles con ruido fractal escalado por bioma.
+- La carretera tiene prioridad: dentro de la plataforma (ancho + arcén) el terreno es la calzada; fuera, una transición con taludes de desmonte o terraplén según el lado; más allá, el relieve.
+- Reservas: bajo puentes, un cauce (río o quebrada) a al menos 7 m bajo el tablero; en túneles, el relieve por encima de la bóveda.
+- Plataformas llanas para el pueblo y las fincas.
+
+Hasta entonces, `blended_road_height()` interpola las alturas de los tramos cercanos. Es continua: un coche fuera de pista entre dos patas de horquilla no salta (máximo medido: 0,4 m por fotograma a 160 km/h).
+
+### F4 — Mallas, superficies y colisiones (#42, #43)
+
+Por segmento de 500 m, a partir de `RallyRouteData.sample_at()`: calzada con peralte, arcenes, taludes y terreno; materiales por superficie. Las colisiones (guardarraíles, muros, barreras sobre precipicios) se generan de las marcas `guard_*`, `wall_*` y `cliff_*`. Costuras: cada segmento comparte con el siguiente la muestra de frontera exacta.
+
+### F5 — Streaming (#44)
+
+Administrador en `core/integration/`:
+
+- Activos: el segmento del jugador, 2 por delante y 1 por detrás; precarga de más segmentos por delante según la velocidad (distancia = velocidad × 8 s).
+- Carga en hilo (`ResourceLoader.load_threaded_request` o construcción con `WorkerThreadPool`) y añadido al árbol repartido entre fotogramas para no congelar.
+- Mallas y colisiones por separado: las colisiones se mantienen en los segmentos de rivales y vehículos activos aunque no se vean.
+- Liberación con `queue_free` diferido y comprobación de huérfanos (el repositorio ya tuvo fugas de recursos, #31).
+
+**Origen flotante: no es necesario para este mapa.** La ruta cabe en 9,5 × 9,1 km con la salida en el origen. A 9.500 m, la precisión de `float` de 32 bits es de ~1 mm, suficiente para física y render. Si hiciera falta, centrar la ruta en su caja envolvente reduce la distancia máxima a ~4,8 km (0,5 mm) sin coste. Se revisará con futuras rutas más largas.
+
+### F6 — Carreras de punto a punto (#45)
+
+Los tramos cortos son ventanas de la misma ruta: `{inicio_m, fin_m, sentido}`.
+
+| Modalidad | Tramo |
+| --- | --- |
+| Contrarreloj 5 km | p. ej. km 8–13 (Ascenso del Cóndor) |
+| Rally corto 10 km | km 0–10 |
+| Rally intermedio 15 km | km 0–15 |
+| Rally completo | km 0–25 |
+| Inverso | km 25–0 |
+| Ida y vuelta 50 km | km 0–25 y 25–0, con parada en la meta |
+| Entrenamiento libre | Toda la ruta, teletransporte, sin cronómetro |
+
+Propuesta de contrato para niyes112 (`RaceState` o un `StageState` nuevo): `stage_distance`, `distance_covered`, `distance_remaining` (m), `checkpoint_index`, `split_times` (s), `penalty_time` (s), `wrong_way` (bool). Los checkpoints salen de los sectores y de los kilómetros. El sentido inverso necesita que `RallyRoute` invierta distancias, peraltes y lados; queda para F6.
+
+### F7 — Rally Track Studio (#46)
+
+Escena `scenes/development/rally_track_studio.tscn`, abierta con `rally.sh track-studio`: vista cenital y vuelo libre, sectores, segmentos activos, perfil, pendientes, curvas, checkpoints y colisiones; teletransporte a cualquier km con los `spawn_points`; iluminación; medición. El minimapa se dibuja desde `positions`, como hace hoy el informe.
+
+### F8 — Assets (#47)
+
+Catálogos en `presentation/environment/` con escenas por familia (arquitectura colonial, fincas, vegetación, rocas, puentes, túneles, guardarraíles, señales, postes, muros, público, pórticos, mobiliario). Cada recurso provisional declara dimensiones y anclaje (base en el suelo, frente hacia la calzada) para que Mateo lo sustituya por su modelo de Blender sin tocar el código. Vegetación y repetidos con `MultiMeshInstance3D`. Nada de servicios de pago.
+
+### F9 — Copiloto (#48)
+
+Notas generadas desde `curves` y `events`: grado de 1 (más cerrada) a 6 según el radio, «horquilla» para `hairpin`, «rasante», «puente», «túnel», «estrecha» donde el ancho baja, «no cortar» donde hay muro o precipicio al interior, y enlaces cuando dos curvas están a menos de 30 m. Se anuncian a una distancia proporcional a la velocidad (~3 s antes). Las notas editadas a mano se guardan junto al diseño. La presentación (texto, iconos y voz con audios provisionales) es de arte.
+
+### F10 — Vehículos, pruebas y optimización (#49)
+
+Integrar los cuatro GT de PR #51 conservando pivotes, materiales y LOD. Ajustes gráficos bajo/medio/alto/ultra y presupuesto por segmento. Medir FPS, tiempo de fotograma, RAM, VRAM y carga en la RTX 3060 de referencia, con cifras reales en este documento.
+
+## Pruebas
+
+- `tests/integration/rally_route_smoke.gd`: longitud 3D y de cada sector (±1 m), Curve3D como medida independiente, altitudes, curvas, horquillas, anchos, eventos, 50 segmentos contiguos, determinismo, consultas de `RallyRoute` cada 25 m (distancia, en pista, altura de calzada), ruta abierta sin vuelta, y dos conducciones con la física actual: horquillas del km 8,6 en subida y descenso del km 17,1.
+- `tools/dev/rally_full_drive.gd`: los 25 km completos. No está en CI porque dura ~12 s con `--fixed-fps` y depende del ajuste del piloto automático; ejecutarla al cambiar el diseño.
+- El circuito cerrado no cambia: no se ha modificado ningún archivo existente salvo la documentación. Godot exporta el diseño `.json` sin configuración adicional.
