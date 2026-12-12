@@ -35,15 +35,11 @@ func _init() -> void:
 	assert(effects.get_node_or_null("WetSprayGPU") is GPUParticles3D, "GPU wet spray missing")
 	assert(detail_rig.get_node_or_null("HeadlightL") is SpotLight3D, "Functional left headlight missing")
 	assert(detail_rig.get_node_or_null("HeadlightR") is SpotLight3D, "Functional right headlight missing")
-	assert(world.get_node_or_null("PremiumEnvironment") != null, "Premium environment missing")
-	assert(world.get_node_or_null("Sun") != null, "Cinematic sun missing")
-	assert(world.get_node_or_null("SkyFill") != null, "Cool sky fill missing")
+	assert(world.get_node_or_null("LightingRig/PremiumEnvironment") != null, "Premium environment missing")
+	assert(world.get_node_or_null("LightingRig/Sun") != null, "Cinematic sun missing")
+	assert(world.get_node_or_null("LightingRig/SkyFill") != null, "Cool sky fill missing")
 
-	var canvas: CanvasLayer = null
-	for child in manager.get_children():
-		if child is CanvasLayer:
-			canvas = child as CanvasLayer
-			break
+	var canvas := world.get_node_or_null("RaceHUD") as CanvasLayer
 	assert(canvas != null, "HUD canvas missing")
 	assert(canvas.get_node_or_null("RaceInfoPanel") != null, "Race info HUD panel missing")
 	assert(canvas.get_node_or_null("VehicleInfoPanel") != null, "Vehicle info HUD panel missing")

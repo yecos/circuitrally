@@ -15,6 +15,7 @@ var player: Node3D
 var state: VehicleState
 var track: TrackSpline
 var live_camera: RaceCamera3D
+var race_hud: CanvasLayer
 
 var replay_active: bool = false
 var _frames: Array[Dictionary] = []
@@ -30,7 +31,6 @@ var _shot_elapsed: float = 0.0
 var _top_bar: ColorRect
 var _bottom_bar: ColorRect
 var _smoothed_camera_position: Vector3
-var _hidden_race_layers: Array[CanvasLayer] = []
 var _shot_modes := ["TRACKSIDE", "LOW KERB", "HELICOPTER", "LONG LENS", "CHASE"]
 
 func _ready() -> void:
@@ -78,7 +78,8 @@ func start_replay() -> void:
 	_shot_elapsed = shot_seconds
 	replay_started.emit()
 	_tv_camera.current = true
-	_hide_race_hud()
+	if race_hud:
+		race_hud.visible = false
 	_set_overlay_visible(true)
 	_smoothed_camera_position = _tv_camera.global_position
 	_advance_shot()
@@ -91,7 +92,8 @@ func stop_replay() -> void:
 	replay_finished.emit()
 	if live_camera:
 		live_camera.current = true
-	_restore_race_hud()
+	if race_hud:
+		race_hud.visible = true
 	_set_overlay_visible(false)
 
 func _update_replay(delta: float) -> void:
@@ -237,26 +239,6 @@ func _set_overlay_visible(value: bool) -> void:
 		_top_bar.visible = value
 	if _bottom_bar:
 		_bottom_bar.visible = value
-
-func _hide_race_hud() -> void:
-	_hidden_race_layers.clear()
-	var world := get_tree().current_scene
-	if world == null:
-		return
-	var race_manager := world.get_node_or_null("RaceManager")
-	if race_manager == null:
-		return
-	for child in race_manager.get_children():
-		if child is CanvasLayer and child.visible:
-			var layer := child as CanvasLayer
-			_hidden_race_layers.append(layer)
-			layer.visible = false
-
-func _restore_race_hud() -> void:
-	for layer in _hidden_race_layers:
-		if is_instance_valid(layer):
-			layer.visible = true
-	_hidden_race_layers.clear()
 
 func replay_snapshot() -> Dictionary:
 	return {

@@ -2,7 +2,7 @@
 
 Simulación y reglas: conducción, controles, colisiones, rivales, carrera, daños, progresión y multijugador.
 
-- No crees mallas, luces, partículas, sonido ni interfaz. Publica el dato y la presentación decidirá cómo mostrarlo.
+- No crees mallas, luces, partículas, sonido ni interfaz. Publica el dato en los contratos de `docs/CONTRACTS.md` y la presentación decidirá cómo mostrarlo.
 - El juego debe funcionar sin presentación: las pruebas de conducción usan coches sin aspecto visual.
 - Jugador y rivales comparten la misma física. Los rivales solo cambian sus decisiones.
 - Usa `delta` y el tiempo de simulación, no el reloj del sistema, para que las pruebas sean repetibles.

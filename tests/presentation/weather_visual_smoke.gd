@@ -13,7 +13,7 @@ func _init() -> void:
 
 	var track := world.get_node_or_null("RedBlueCircuitPRO") as TrackSpline
 	var player := world.get_node_or_null("PlayerCar") as ArcadeCarController3D
-	var rain := world.get_node_or_null("RainField") as GPUParticles3D
+	var rain := world.get_node_or_null("WeatherEffects/RainField") as GPUParticles3D
 	var safe := world.get_node_or_null("SafeTrackside") as Node3D
 	assert(track != null, "Track missing")
 	assert(player != null, "Player missing")
