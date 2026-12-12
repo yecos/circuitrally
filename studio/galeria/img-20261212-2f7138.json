@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "titulo": "Concept art — Alpes",
+  "descripcion": "Dirección visual de montaña, bosque, grava y vehículos de rally.",
+  "fecha": "2026-12-11",
+  "autor": "Mateo Yepes",
+  "herramienta": "ChatGPT / generación de imágenes",
+  "archivo": "studio/galeria/media/2026/07-concept-art-alpino-b5f62847.png",
+  "tipo": "concepto",
+  "categoria": "Concept art",
+  "etiquetas": [
+    "paisaje",
+    "montana",
+    "vegetacion"
+  ],
+  "proyecto": "CircuitRally",
+  "estado": "Concepto",
+  "observaciones": "Concepto visual generado con IA, no captura del juego.",
+  "procedencia": "Concepto original generado para CircuitRally",
+  "licencia": "Derechos sobre el resultado según https://openai.com/policies/terms-of-use/; sujeto a derechos de terceros; referencia de diseño.",
+  "id": "img-20261212-2f7138"
+}

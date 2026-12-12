@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "titulo": "Cámara trasera centrada — tierra",
+  "descripcion": "Seguimiento trasero centrado durante derrape; polvo y visibilidad de la trayectoria.",
+  "fecha": "2026-12-11",
+  "autor": "Mateo Yepes",
+  "herramienta": "ChatGPT / generación de imágenes",
+  "archivo": "studio/galeria/media/2026/02-camara-trasera-centrada-tierra-cc1dc192.png",
+  "tipo": "concepto",
+  "categoria": "Jugabilidad",
+  "etiquetas": [
+    "camara",
+    "tierra",
+    "derrape",
+    "prioridad"
+  ],
+  "proyecto": "CircuitRally",
+  "estado": "En revisión",
+  "observaciones": "Concepto visual generado con IA, no captura del juego.",
+  "procedencia": "Concepto original generado para CircuitRally",
+  "licencia": "Derechos sobre el resultado según https://openai.com/policies/terms-of-use/; sujeto a derechos de terceros; referencia de diseño.",
+  "id": "img-20261212-8c90bf"
+}

@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "titulo": "Cámara de seguimiento — tramo alpino nevado",
+  "descripcion": "Concepto de vista trasera elevada con visibilidad del trazado, HUD y rival delante.",
+  "fecha": "2026-12-11",
+  "autor": "Mateo Yepes",
+  "herramienta": "ChatGPT / generación de imágenes",
+  "archivo": "studio/galeria/media/2026/imagen-de-chatgpt-11-dic-2026-09-27-56-p-m-df558e4c.png",
+  "tipo": "concepto",
+  "categoria": "Jugabilidad",
+  "etiquetas": [
+    "camara",
+    "gameplay",
+    "nieve",
+    "hud"
+  ],
+  "proyecto": "CircuitRally",
+  "estado": "Concepto",
+  "observaciones": "Imagen conceptual, no captura real. Centrar más la cámara detrás del vehículo.",
+  "procedencia": "Concepto original generado con IA para CircuitRally",
+  "licencia": "Generada para el proyecto con ChatGPT; derechos sobre el resultado según https://openai.com/policies/terms-of-use/ (sujeto a derechos de terceros; solo referencia de diseño).",
+  "id": "img-20261212-5ed7fa"
+}

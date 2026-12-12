@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "titulo": "Exploración de cámara — dirección de gameplay",
+  "descripcion": "Tablero de conceptos de cámara elevada de seguimiento, HUD, escenarios y parámetros orientativos.",
+  "fecha": "2026-12-11",
+  "autor": "Mateo Yepes",
+  "herramienta": "ChatGPT / generación de imágenes",
+  "archivo": "studio/galeria/media/2026/circuitrally-rally-camera-exploration-board-b950ad37.png",
+  "tipo": "concepto",
+  "categoria": "Moodboard",
+  "etiquetas": [
+    "camara",
+    "gameplay",
+    "hud",
+    "direccion-artistica"
+  ],
+  "proyecto": "CircuitRally",
+  "estado": "En revisión",
+  "observaciones": "La dirección de seguimiento trasero gusta al equipo; reducir el desplazamiento lateral. Parámetros preliminares, no implementados.",
+  "procedencia": "Concepto original generado con IA para CircuitRally",
+  "licencia": "Generada para el proyecto con ChatGPT; derechos sobre el resultado según https://openai.com/policies/terms-of-use/ (sujeto a derechos de terceros; solo referencia de diseño).",
+  "id": "img-20261212-01bff0"
+}

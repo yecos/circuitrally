@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "titulo": "Gameplay conceptual — montaña",
+  "descripcion": "Curvas de montaña, HUD y vegetación; estudiar lectura de trazado.",
+  "fecha": "2026-12-11",
+  "autor": "Mateo Yepes",
+  "herramienta": "ChatGPT / generación de imágenes",
+  "archivo": "studio/galeria/media/2026/03-gameplay-montana-e7fa1ec4.png",
+  "tipo": "concepto",
+  "categoria": "Jugabilidad",
+  "etiquetas": [
+    "gameplay",
+    "montana",
+    "hud"
+  ],
+  "proyecto": "CircuitRally",
+  "estado": "Concepto",
+  "observaciones": "Concepto visual generado con IA, no captura del juego.",
+  "procedencia": "Concepto original generado para CircuitRally",
+  "licencia": "Derechos sobre el resultado según https://openai.com/policies/terms-of-use/; sujeto a derechos de terceros; referencia de diseño.",
+  "id": "img-20261212-6467aa"
+}
