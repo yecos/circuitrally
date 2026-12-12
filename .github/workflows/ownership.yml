@@ -1,0 +1,24 @@
+name: Propiedad de archivos
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, edited, labeled, unlabeled]
+permissions:
+  contents: read
+concurrency:
+  group: ownership-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  ownership:
+    name: Cambios entre departamentos
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          ACTOR: ${{ github.event.pull_request.user.login }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: python3 tools/ci/check_ownership.py --base "$BASE" --actor "$ACTOR" --labels "$LABELS" --body-env PR_BODY
