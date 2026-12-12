@@ -47,7 +47,10 @@ export function appendSession(root, member, { summary, next = "", files = [], te
   const firstEntry = text.search(/^## /m);
   const head = firstEntry === -1 ? text.trimEnd() + "\n" : text.slice(0, firstEntry);
   const tail = firstEntry === -1 ? "" : text.slice(firstEntry);
-  const stamp = date.toISOString().slice(0, 16).replace("T", " ");
+  // Hora local del equipo, con su desfase, para que se entienda en ambos lados.
+  const pad = (n) => String(n).padStart(2, "0");
+  const off = -date.getTimezoneOffset();
+  const stamp = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())} (UTC${off >= 0 ? "+" : "-"}${pad(Math.floor(Math.abs(off) / 60))}${off % 60 ? ":" + pad(Math.abs(off) % 60) : ""})`;
   const areas = summarizeAreas(files);
   let entry = `## ${stamp}\n\n${String(summary).trim()}\n`;
   if (areas.length) entry += `\n- Áreas: ${areas.join(", ")}\n`;

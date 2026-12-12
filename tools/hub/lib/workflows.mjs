@@ -111,6 +111,14 @@ export async function quickChecks(repo, report, { godot } = {}) {
   return ok;
 }
 
+// Primera frase del resumen, sin cortar palabras, para el título del commit.
+export function commitTitle(summary, max = 72) {
+  const first = String(summary).trim().split("\n")[0];
+  const sentence = first.split(/(?<=[.!?])\s/)[0].replace(/[.]$/, "");
+  if (sentence.length <= max) return sentence;
+  return sentence.slice(0, max).replace(/\s+\S*$/, "") + "…";
+}
+
 function autoMessage(member, files) {
   const who = member?.name || "desarrollador";
   const areas = summarizeAreas(files).map((a) => a.replace(/ \(\d+\)$/, ""));
@@ -332,7 +340,7 @@ export async function finalizar(root, { summary, next = "", onStep, suites } = {
     const allFiles = [...files, ...(await repo.git(["diff", "--name-only", `origin/${branch}...HEAD`])).stdout.trim().split("\n").filter(Boolean)];
     const rel = appendSession(root, who.member, { summary, next, files: allFiles, tests });
     report.step("Resumen registrado", "ok", rel);
-    const firstLine = String(summary).trim().split("\n")[0].slice(0, 70);
+    const firstLine = commitTitle(summary);
     if (tests && !tests.ok) {
       // No se rompe develop: el trabajo queda en un commit local y en una rama de respaldo en GitHub.
       return await repo.exclusive("finalizar", async () => {
