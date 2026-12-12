@@ -960,7 +960,7 @@ func _build_braking_markers(root: Node3D) -> void:
 	var corners := [0.088, 0.449, 0.575, 0.747, 0.807, 0.933]
 
 	for corner_ratio in corners:
-		var signed_curve := track._signed_curvature_at_distance(float(corner_ratio) * length)
+		var signed_curve := track.signed_curvature_at_distance(float(corner_ratio) * length)
 		var outside_side := 1.0 if signed_curve >= 0.0 else -1.0
 		for distance_m in [150.0, 100.0, 50.0]:
 			var ratio := fposmod(float(corner_ratio) - distance_m / length, 1.0)
@@ -1017,7 +1017,7 @@ func _build_corner_safety_props(root: Node3D) -> void:
 
 	for corner_index in range(corners.size()):
 		var ratio := float(corners[corner_index])
-		var signed_curve := track._signed_curvature_at_distance(ratio * length)
+		var signed_curve := track.signed_curvature_at_distance(ratio * length)
 		var outside_side := 1.0 if signed_curve >= 0.0 else -1.0
 		for j in range(3):
 			var stack_ratio := fposmod(ratio + (float(j) - 1.0) * 0.0022, 1.0)
@@ -1540,6 +1540,7 @@ func _build_track() -> void:
 	track = TrackSpline.new()
 	track.name = "RedBlueCircuitPRO"
 	track.auto_build_layout = "red_blue_pro"
+	TrackAssembly.attach(track)
 	add_child(track)
 	if not track.track_rebuilt.is_connected(_rebuild_safe_trackside):
 		track.track_rebuilt.connect(_rebuild_safe_trackside)

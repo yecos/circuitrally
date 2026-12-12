@@ -46,7 +46,7 @@ func _init() -> void:
 	assert(float(wet.surface_wetness) >= 0.99, "Track wetness did not follow rain")
 	assert(rain.emitting and rain.amount_ratio >= 0.99, "Rain particles not active")
 
-	var road := track.get_node_or_null("RoadMesh/Road") as MeshInstance3D
+	var road := track.get_node_or_null("TrackVisuals/RoadMesh/Road") as MeshInstance3D
 	assert(road != null and road.material_override is ShaderMaterial, "Road shader material missing")
 	var wet_shader := road.material_override as ShaderMaterial
 	assert(float(wet_shader.get_shader_parameter("wetness")) >= 0.99, "Road wetness shader parameter missing")

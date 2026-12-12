@@ -4,15 +4,16 @@ func _init() -> void:
 	var host := Node3D.new()
 	get_root().add_child(host)
 	var track := TrackSpline.new()
+	TrackAssembly.attach(track)
 	host.add_child(track)
 	await process_frame
 
 	var before := track.track_snapshot()
 	assert(int(before.point_count) == 12)
-	assert(track.get_node_or_null("RoadMesh") != null)
-	assert(track.get_node_or_null("Runoff") != null)
-	assert(track.get_node_or_null("PitLane") != null)
-	assert(track.get_node_or_null("Guardrails") != null)
+	assert(track.get_node_or_null("TrackVisuals/RoadMesh") != null)
+	assert(track.get_node_or_null("TrackVisuals/Runoff") != null)
+	assert(track.get_node_or_null("TrackVisuals/PitLane") != null)
+	assert(track.get_node_or_null("TrackVisuals/Guardrails") != null)
 
 	var ok_bank := track.set_bank(2, 12.0)
 	assert(ok_bank)
