@@ -90,7 +90,11 @@ func _unhandled_input(event: InputEvent) -> void:
 func set_livery(index: int) -> void:
 	_livery = index
 	if presenter:
-		presenter.free()
+		# Liberarlo con free() mientras su sonido se mezcla deja a veces colgado el
+		# hilo de audio al cerrar Godot (#53). Se saca del árbol y se borra al final
+		# del fotograma; fuera del árbol ya no lee la pista que set_scenery libera.
+		presenter.get_parent().remove_child(presenter)
+		presenter.queue_free()
 	presenter = VehiclePresenter3D.attach(
 		_turntable, state, VehicleLiveries.PLAYER if index < 0 else VehicleLiveries.rival(index), _track)
 	_apply_weather()

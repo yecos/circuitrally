@@ -2,6 +2,7 @@
 
 ## v7.3 — en desarrollo
 ### Cierre en Windows
+- Cambiar de librea o de escenario en Art Studio ya no deja a veces colgado Godot al cerrar: el coche anterior se borra al final del fotograma en lugar de al instante (`art_studio_smoke` se colgaba en 3 de cada 10 ejecuciones; 0 de 40 después).
 - Las pruebas de la CI de Windows fallaban de forma intermitente con -1073741819 al cerrar Godot. La causa era reproducir un `AudioStreamGenerator` (motor, neumáticos y tormenta). Sin ventana ya no se reproducen; el juego suena igual.
 
 ### Valle Andino V17 (integración local)
