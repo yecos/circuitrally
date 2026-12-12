@@ -1,3 +1,9 @@
 .godot/
 builds/
 exports/
+
+.env
+.env.*
+!.env.example
+*.pem
+*.key

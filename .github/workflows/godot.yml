@@ -1,0 +1,39 @@
+name: Godot validation
+on:
+  pull_request:
+  push:
+    branches: [main, setup/collaboration]
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot 4.7.2
+        run: |
+          curl --fail --location --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip -o /tmp/godot.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot-bin
+          sudo install /tmp/godot-bin/Godot_v4.7.2-stable_linux.x86_64 /usr/local/bin/godot
+          godot --version
+      - name: Smoke tests
+        run: scripts/dev/test.sh
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot 4.7.2
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP godot.zip
+          $dir = Join-Path $env:RUNNER_TEMP godot
+          Invoke-WebRequest https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_win64.exe.zip -OutFile $zip
+          Expand-Archive $zip $dir
+          $exe = Get-ChildItem $dir -Recurse -Filter '*console.exe' | Select-Object -First 1
+          if (-not $exe) { throw 'Godot console executable not found' }
+          "GODOT_BIN=$($exe.FullName)" >> $env:GITHUB_ENV
+      - name: Smoke tests
+        shell: pwsh
+        run: ./scripts/dev/test.ps1 -Godot $env:GODOT_BIN
