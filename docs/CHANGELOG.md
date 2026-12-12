@@ -15,6 +15,7 @@
 - Compilación y arranque automáticos en Windows y Linux, con artefactos descargables.
 - Comprobaciones de recursos, arquitectura y propiedad de archivos.
 - Comandos `rally` para el flujo de trabajo.
+- Escenas Art Studio y Gameplay Lab.
 
 ## v7.2
 - Base importada: Hermes Racing Runtime v7.2, commit eb683bd.
