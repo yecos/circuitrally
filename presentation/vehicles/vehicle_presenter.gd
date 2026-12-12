@@ -99,6 +99,7 @@ func _build_visual_details() -> void:
 	if _visual.has_meta("gt_art_candidate"):
 		for side in [-1.0, 1.0]:
 			var beam := SpotLight3D.new()
+			beam.name = "HeadlightL" if side < 0.0 else "HeadlightR"
 			beam.position = Vector3(side * 0.48, 0.40, -1.55)
 			beam.rotation_degrees.x = -5.0
 			beam.light_color = Color("#fff0c8")
@@ -264,6 +265,7 @@ func _switch_gt_lod(target: int) -> void:
 	replacement.transform = _visual.transform
 	replacement.set_meta("gt_art_candidate", true)
 	replacement.set_meta("gt_variant", variant)
+	RaceCarVisual3D.add_gt_light_markers(replacement)
 	var old := _visual
 	remove_child(old)
 	replacement.name = "RaceCarVisual"
