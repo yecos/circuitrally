@@ -11,3 +11,13 @@ exports/
 .claude/settings.local.json
 .claude/worktrees/
 build-check.log
+
+# Copias de seguridad y temporales de herramientas
+*.blend1
+*.blend2
+*.tmp
+*.bak
+*~
+.DS_Store
+Thumbs.db
+node_modules/

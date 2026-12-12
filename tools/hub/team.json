@@ -1,0 +1,26 @@
+{
+  "repo": "yecos/circuitrally",
+  "developBranch": "develop",
+  "stableBranch": "main",
+  "members": [
+    {
+      "login": "yecos",
+      "name": "Mateo",
+      "department": "Arte, escenarios y ambientación",
+      "folders": ["presentation/", "assets/", "tests/presentation/"],
+      "suites": ["validate", "presentation"],
+      "emails": ["yecos11@gmail.com"],
+      "match": ["yecos"]
+    },
+    {
+      "login": "niyes112",
+      "name": "Niyes112",
+      "department": "Jugabilidad, físicas e IA",
+      "folders": ["gameplay/", "tests/gameplay/"],
+      "suites": ["validate", "gameplay"],
+      "emails": [],
+      "match": ["niyes"]
+    }
+  ],
+  "sharedFolders": ["core/", "scenes/", "project.godot", "tests/integration/", "tools/", ".github/", "docs/", "studio/"]
+}

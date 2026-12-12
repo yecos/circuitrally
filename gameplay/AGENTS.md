@@ -6,6 +6,6 @@ Simulación y reglas: conducción, controles, colisiones, rivales, carrera, dañ
 - El juego debe funcionar sin presentación: las pruebas de conducción usan coches sin aspecto visual.
 - Jugador y rivales comparten la misma física. Los rivales solo cambian sus decisiones.
 - Usa `delta` y el tiempo de simulación, no el reloj del sistema, para que las pruebas sean repetibles.
-- Al cambiar un parámetro físico, indica en el PR el valor anterior, el nuevo y el efecto medido.
+- Al cambiar un parámetro físico, indica en el commit o en el resumen de la sesión el valor anterior, el nuevo y el efecto medido.
 
-Pruebas: `scripts/dev/test.ps1 -Suites gameplay`. Si un cambio no debía alterar la conducción, compara la huella `sim` de `tools/dev/regression_fingerprint.gd`.
+Pruebas: `node tools/hub/rally.mjs pruebas gameplay`. Si un cambio no debía alterar la conducción, compara la huella `sim` de `tools/dev/regression_fingerprint.gd`.

@@ -17,20 +17,21 @@ También puedes descargar el juego compilado para Windows o Linux en los artefac
 | T / Y | Hora del día / lluvia |
 
 ## Desarrollar
-1. Prepara tu equipo: [Windows](docs/ONBOARDING_WINDOWS.md) o [Linux](docs/ONBOARDING_LINUX.md).
+1. Prepara tu equipo: [Windows](docs/ONBOARDING_WINDOWS.md) o [Linux](docs/ONBOARDING_LINUX.md). Ambos instalan **Circuit Rally Hub**, el launcher del proyecto.
 2. Lee [AGENTS.md](AGENTS.md), válido para personas y agentes de IA.
-3. Ejecuta `scripts/dev/rally.sh iniciar` (en Windows, `scripts/dev/rally.ps1 iniciar`).
+3. Trabaja en la rama `develop` con tres instrucciones: **INICIAR**, **SINCRONIZAR** y **FINALIZAR** (botones del Hub o `node tools/hub/rally.mjs …`).
 
 | Carpeta | Responsable | Contenido |
 | --- | --- | --- |
 | `presentation/`, `assets/` | yecos | Arte, presentación y audio |
 | `gameplay/` | niyes112 | Física, rivales y reglas |
 | `core/` | Ambos | Circuito, contratos e integración |
-| `tests/`, `tools/`, `scripts/dev/` | Ambos | Pruebas y herramientas |
+| `tests/`, `tools/`, `scripts/dev/` | Ambos | Pruebas y herramientas, incluido el Hub (`tools/hub/`) |
+| `studio/` | Ambos | Contexto compartido: estado, coordinación y sesiones |
 
 ## Documentación
 - [Arquitectura](docs/ARCHITECTURE.md) y [contratos entre departamentos](docs/CONTRACTS.md)
-- [Flujo de trabajo](docs/WORKFLOW.md) y [propiedad de archivos](docs/OWNERSHIP.md)
+- [Flujo de trabajo](docs/WORKFLOW.md), [propiedad de archivos](docs/OWNERSHIP.md), [recursos grandes](docs/RECURSOS.md) y [Circuit Rally Hub](tools/hub/README.md)
 - [Dirección artística](docs/ART_DIRECTION.md), [diseño del juego](docs/GAME_DESIGN.md), [hoja de ruta](docs/ROADMAP.md) y [cambios](docs/CHANGELOG.md)
 - Sistemas: [pista y editor](V5_TRACK_EDITOR.md), [conducción](V7_DRIVING_PHYSICS.md), [colisiones y rivales](V7_2_COLLISIONS_AI.md), [recursos visuales de la versión 4](docs/history/V4_VISUALS.md)
 - [Tablero de tareas](https://github.com/users/yecos/projects/2) (privado)

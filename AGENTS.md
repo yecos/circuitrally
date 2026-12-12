@@ -1,48 +1,54 @@
 # Circuit Rally — reglas compartidas
 
-Videojuego de carreras 3D. Godot 4.7.2, GDScript tipado, Forward+. Dos desarrolladores con agentes de IA trabajan a la vez en departamentos separados.
+Videojuego de carreras 3D. Godot 4.7.2, GDScript tipado, Forward+. Dos desarrolladores, cada uno con asistentes de IA, trabajan a la vez sobre la rama `develop`.
 
-## Identidad y departamento
-Identifica al desarrollador por su cuenta de GitHub autenticada, nunca por el sistema operativo:
+## Quién eres
+Identifica al desarrollador por su cuenta de GitHub, nunca por el sistema operativo: `gh api user --jq .login`.
 
-    gh api user --jq .login
-
-| Cuenta | Departamento | Carpeta | Ramas |
+| Cuenta | Persona | Se ocupa sobre todo de | Carpetas propias |
 | --- | --- | --- | --- |
-| yecos | Arte, presentación y audio | `presentation/`, `assets/` | `art/yecos/…`, `audio/yecos/…`, `visual/yecos/…` |
-| niyes112 | Jugabilidad | `gameplay/` | `gameplay/niyes112/…`, `physics/niyes112/…`, `ai/niyes112/…` |
-| ambos | Integración | `core/`, escenas, CI, documentación | `integration/…` |
+| yecos | Mateo | Diseño, arquitectura, vehículos, escenarios, materiales, luz y ambientación | `presentation/`, `assets/` |
+| niyes112 | Niyes112 | Mecánicas, físicas, controles, IA y programación del juego | `gameplay/` |
+| ambos | — | Sistemas compartidos | `core/`, `scenes/`, `project.godot`, `tests/integration/`, `tools/`, `docs/`, `studio/` |
 
-Si la cuenta no es ninguna de las dos, pregunta antes de modificar nada. Detalle por archivo: `docs/OWNERSHIP.md`.
+Si la cuenta no es ninguna de las dos, pregunta antes de modificar nada.
 
-## Antes de modificar archivos
-1. Ejecuta **INICIAR** (abajo) y lee `docs/WORKFLOW.md`, `docs/ARCHITECTURE.md` y el `AGENTS.md` de la carpeta afectada.
-2. Comprueba que la tarea está asignada a tu desarrollador y no tiene dependencias abiertas.
-3. Comprueba que ningún PR abierto tiene en uso los mismos archivos.
-4. Trabaja en una rama propia creada desde `origin/main`.
+## Tres instrucciones
+Cuando el desarrollador escriba una de estas palabras, ejecuta el comando y resume el resultado. Funcionan igual en Linux y Windows (requieren Node.js) y son las mismas operaciones que los botones de Circuit Rally Hub.
 
-Si hay trabajo local sin guardar, no cambies de rama: usa un worktree.
-
-## Comandos
-Son scripts de este repositorio, no funciones de Git, Godot ni del agente. En Windows usa `scripts/dev/rally.ps1`. En Claude Code también existen como skills: `/iniciar`, `/desarrollar`…
-
-| Petición | Comando | Qué hace |
+| Palabra | Comando | Qué hace |
 | --- | --- | --- |
-| INICIAR | `scripts/dev/rally.sh iniciar` | Identidad, estado, tareas y archivos en uso |
-| DESARROLLAR | `scripts/dev/rally.sh desarrollar ISSUE RAMA [--worktree]` | Comprueba la tarea y crea la rama |
-| REVISAR | `scripts/dev/rally.sh revisar` | Propiedad, recursos y pruebas |
-| FINALIZAR | `scripts/dev/rally.sh finalizar ISSUE CUERPO.md` | Publica la rama y abre el PR |
-| ESTADO | `scripts/dev/rally.sh estado` | Avance de ambos departamentos |
-| INTEGRAR | `scripts/dev/rally.sh integrar PR…` | Prueba varios PR juntos en una copia temporal |
-| ART STUDIO | `scripts/dev/rally.sh art-studio` | Abre la escena de arte |
-| GAMEPLAY LAB | `scripts/dev/rally.sh gameplay-lab` | Abre la escena de jugabilidad |
+| **INICIAR** | `node tools/hub/rally.mjs iniciar` | Identifica al desarrollador, respalda lo no guardado, descarga las novedades de develop, resume lo que hizo el otro, comprueba Godot y muestra sus tareas |
+| **SINCRONIZAR** | `node tools/hub/rally.mjs sincronizar "mensaje"` | Revisa secretos, temporales y tamaños; guarda un commit; integra lo remoto; hace comprobaciones rápidas y publica en develop |
+| **FINALIZAR** | `node tools/hub/rally.mjs finalizar --resumen "qué se hizo" --siguiente "qué falta"` | Pruebas del departamento e integración, resumen en `studio/sesiones/CUENTA.md` y publicación. Si las pruebas fallan, respalda en `respaldo/…` y no toca develop |
 
-## Reglas
-- No edites archivos del otro departamento. Si hace falta, acuérdalo en un issue y añade `Coordinación: #N` al PR.
+Antes de INICIAR, lee también `studio/estado.md`, `studio/coordinacion.md` y la última entrada del registro del otro desarrollador en `studio/sesiones/`. Al FINALIZAR, el resumen debe servir al otro asistente: qué cambió, qué quedó pendiente y qué archivos compartidos se tocaron.
+
+Otros comandos: `estado`, `actividad`, `actualizar`, `pruebas [suite…]`, `juego`, `editor`, `art-studio`, `gameplay-lab`, `respaldo`. Lista completa: `node tools/hub/rally.mjs ayuda`.
+
+### Si algo sale mal
+- **Conflicto**: el comando lo detiene sin perder nada y deja tu trabajo también en una rama `rescate/…`. Resuélvelo con el desarrollador: `git merge origin/develop`, decide cada archivo (en binarios hay que elegir una versión), ejecuta las pruebas, haz commit y vuelve a SINCRONIZAR.
+- **Pruebas fallidas**: no publiques en develop. Corrige o FINALIZA para dejarlo respaldado.
+- **Operación de Git a medias** (merge, rebase): termínala o cancélala; los comandos no actúan mientras exista.
+
+## Ramas
+- `develop`: trabajo diario de ambos. Se publica directamente, sin pull requests.
+- `main`: versión estable, protegida. Solo recibe versiones comprobadas mediante un PR desde develop cuando los dos lo acuerdan.
+- Ramas temporales (`exp/…`, `integration/…`) solo para cambios grandes, experimentales o que afecten a la vez a sistemas importantes. Sincronízalas igual: el comando publica en la rama en la que estés.
+- Nunca uses force push, `reset --hard`, `clean -f` ni comandos que descarten trabajo de otro.
+
+## Arquitectura (no negociable)
 - `presentation/` y `gameplay/` no se llaman entre sí: se comunican con los contratos de `core/contracts/` (`docs/CONTRACTS.md`). La CI lo comprueba.
 - Los cambios visuales no alteran la física; los de jugabilidad no rompen la presentación.
-- No trabajes en `main` ni hagas force push. Fusiona tu PR cuando la CI pase; la revisión del otro desarrollador es opcional, salvo si el PR toca archivos de su departamento.
+- Aplica también el `AGENTS.md` de la carpeta en la que trabajes (`core/`, `gameplay/`, `presentation/`).
 - Conserva los `.uid` y `.import`. Al mover un script, mueve también su `.uid`. Respeta mayúsculas y minúsculas: Linux las distingue.
-- No subas `.godot`, compilaciones, secretos ni recursos sin licencia. No añadas servicios ni dependencias de pago sin permiso.
+
+## Coordinación
+- Evita editar las carpetas propias del otro. Si hace falta, o si cambias un contrato o un archivo compartido que el otro está usando, añade una línea en `studio/coordinacion.md` (fecha, quién, qué y por qué). No hace falta issue ni PR.
+- Las tareas son los Issues de GitHub. El Hub las muestra en cuatro estados: Pendiente, En desarrollo, En pruebas y Completada.
+
+## Siempre
+- No subas `.godot/`, compilaciones, secretos ni recursos sin licencia. Anota el origen y la licencia de los recursos externos en `docs/ART_DIRECTION.md`. Archivos de más de 20 MB: piénsalo dos veces (ver `docs/RECURSOS.md`).
+- No añadas servicios ni dependencias de pago sin permiso.
 - No desactives comprobaciones ni afirmes que una prueba pasó sin haberla ejecutado.
-- Registra decisiones y avances en issues, PR y `docs/`, no solo en un chat.
+- Registra avances y decisiones en `docs/CHANGELOG.md`, `studio/` y `docs/`, no solo en un chat.

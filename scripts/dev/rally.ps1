@@ -1,8 +1,5 @@
-﻿# Comandos de trabajo en Windows. Ejecuta rally.sh con el Bash incluido en Git para Windows.
-# Uso: scripts/dev/rally.ps1 iniciar
-$git = (Get-Command git -ErrorAction Stop).Source
-$bash = Join-Path (Split-Path (Split-Path $git)) "bin/bash.exe"
-if (-not (Test-Path $bash)) { $bash = Join-Path $env:ProgramFiles "Git/bin/bash.exe" }
-if (-not (Test-Path $bash)) { throw "No se encontró Git Bash. Instala Git para Windows." }
-& $bash "$PSScriptRoot/rally.sh" @args
+﻿# Comandos de trabajo de Circuit Rally. La lógica está en tools/hub (Node.js), igual que en el Hub.
+# Uso: scripts/dev/rally.ps1 iniciar | sincronizar "mensaje" | finalizar --resumen "texto" | ayuda
+if (-not (Get-Command node -ErrorAction SilentlyContinue)) { throw "Instala Node.js: winget install OpenJS.NodeJS.LTS" }
+& node (Join-Path $PSScriptRoot "../../tools/hub/rally.mjs") @args
 exit $LASTEXITCODE

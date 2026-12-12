@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="hub-token" content="__HUB_TOKEN__">
+  <title>Circuit Rally Hub</title>
+  <link rel="icon" href="logo.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <img src="logo.svg" alt="">
+        <div><b>CIRCUIT RALLY</b><span>HUB</span></div>
+      </div>
+      <nav id="nav">
+        <a data-view="panel" class="active" href="#panel"><i>01</i>Panel</a>
+        <a data-view="actividad" href="#actividad"><i>02</i>Actividad</a>
+        <a data-view="tareas" href="#tareas"><i>03</i>Tareas</a>
+        <a data-view="asistentes" href="#asistentes"><i>04</i>Asistentes</a>
+        <a data-view="godot" href="#godot"><i>05</i>Godot</a>
+        <a data-view="config" href="#config"><i>06</i>Configuración</a>
+      </nav>
+      <div class="sidebar-foot">
+        <div id="newsBadge" class="news hidden"></div>
+        <button class="ghost small" id="quitBtn" title="Cerrar el Hub">Salir</button>
+      </div>
+    </aside>
+
+    <main>
+      <header class="topbar">
+        <div class="driver">
+          <span class="label">Piloto</span>
+          <b id="devName">—</b>
+          <span id="devDept" class="muted"></span>
+        </div>
+        <div class="chips">
+          <span class="chip" id="chipGithub">GitHub —</span>
+          <span class="chip" id="chipBranch">Rama —</span>
+          <span class="chip" id="chipCi">CI —</span>
+        </div>
+      </header>
+
+      <div id="alerts"></div>
+
+      <!-- PANEL -->
+      <section class="view active" id="view-panel">
+        <div class="hero">
+          <div class="hero-text">
+            <h1>CIRCUIT RALLY</h1>
+            <p id="heroLine" class="muted">Cargando el estado del proyecto…</p>
+          </div>
+          <div class="hero-actions">
+            <button class="primary big" data-launch="game">▶ Abrir juego</button>
+            <button class="big" data-launch="editor">Abrir Godot</button>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button data-op="iniciar"><b>Iniciar sesión</b><span>Respaldo, novedades, Godot y tareas</span></button>
+          <button data-op="actualizar"><b>Actualizar proyecto</b><span>Descarga lo publicado por el otro</span></button>
+          <button data-op="publicar" class="accent"><b>Publicar mis avances</b><span>Guarda, comprueba y publica</span></button>
+          <button data-op="sincronizar"><b>Sincronizar</b><span>Descarga e integra, y publica</span></button>
+          <button data-op="finalizar"><b>Finalizar sesión</b><span>Pruebas, resumen y publicación</span></button>
+        </div>
+
+        <div class="grid">
+          <div class="card telemetry">
+            <h3>Telemetría del repositorio</h3>
+            <dl id="telemetry"></dl>
+          </div>
+          <div class="card">
+            <h3>Cambios <span id="filesCount" class="count"></span></h3>
+            <ul id="filesList" class="files"></ul>
+          </div>
+          <div class="card">
+            <h3>Pruebas</h3>
+            <div id="testsBox"></div>
+            <div class="row">
+              <button class="small" data-tests="validate">Rápidas</button>
+              <button class="small" data-tests="mine">Mi departamento</button>
+              <button class="small" data-tests="">Todas</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ACTIVIDAD -->
+      <section class="view" id="view-actividad">
+        <h2>Actividad del equipo</h2>
+        <p class="muted">Obtenida del historial de Git de develop y de los registros de sesiones. No hay indicadores en tiempo real.</p>
+        <div class="grid two" id="membersBox"></div>
+        <div class="grid two">
+          <div class="card"><h3>Funcionalidades incorporadas</h3><ul id="featuresList" class="plain"></ul></div>
+          <div class="card"><h3>Cambios que requieren coordinación</h3><ul id="coordList" class="plain"></ul></div>
+        </div>
+        <div class="card"><h3>Historial de commits</h3><ul id="historyList" class="history"></ul></div>
+      </section>
+
+      <!-- TAREAS -->
+      <section class="view" id="view-tareas">
+        <div class="view-head">
+          <h2>Tareas</h2>
+          <div class="row">
+            <select id="taskFilter"><option value="">Todos</option></select>
+            <button class="primary small" id="newTaskBtn">Nueva tarea</button>
+          </div>
+        </div>
+        <p class="muted">Las tareas son los Issues de GitHub: una sola lista para los dos y para los asistentes.</p>
+        <div class="board" id="board"></div>
+      </section>
+
+      <!-- ASISTENTES -->
+      <section class="view" id="view-asistentes">
+        <h2>Asistentes de IA</h2>
+        <div class="actions small">
+          <button data-tool="terminal"><b>Terminal</b><span>En la carpeta del proyecto</span></button>
+          <button data-tool="claude"><b>Claude Code</b><span id="claudeState">Abre con INICIAR</span></button>
+          <button data-tool="codex"><b>Codex</b><span id="codexState">Abre con INICIAR</span></button>
+          <button id="copyInstructions"><b>Copiar instrucciones</b><span>Para pegar en cualquier asistente</span></button>
+          <button data-tool="folder"><b>Abrir carpeta</b><span>Explorador de archivos</span></button>
+        </div>
+        <h3 class="section">Contexto compartido</h3>
+        <p class="muted">Archivos de <code>studio/</code> en el repositorio. Cada desarrollador escribe solo en su registro de sesiones.</p>
+        <div class="grid two" id="contextBox"></div>
+      </section>
+
+      <!-- GODOT -->
+      <section class="view" id="view-godot">
+        <h2>Godot</h2>
+        <div class="card"><h3>Escenas de desarrollo</h3><div class="scenes" id="scenesBox"></div></div>
+        <div class="card">
+          <div class="view-head"><h3>Registros del juego</h3><select id="logSelect"></select></div>
+          <div id="logErrors"></div>
+          <pre id="logBox" class="log"></pre>
+        </div>
+      </section>
+
+      <!-- CONFIGURACIÓN -->
+      <section class="view" id="view-config">
+        <h2>Configuración</h2>
+        <p class="muted">Se guarda solo en este equipo (<code id="cfgDir"></code>). No se guardan tokens ni contraseñas: el Hub usa las sesiones de gh y Git del sistema.</p>
+        <form id="configForm" class="card form">
+          <label>Carpeta del proyecto<input name="projectPath" placeholder="Ruta de la carpeta circuitrally"><small id="suggestions"></small></label>
+          <label>Ejecutable de Godot<input name="godotPath" placeholder="Vacío: detección automática"></label>
+          <label>Ejecutable de Blender<input name="blenderPath" placeholder="Vacío: detección automática"></label>
+          <label>Terminal preferida (Linux)<input name="terminal" placeholder="Vacío: ghostty, alacritty, kitty…"></label>
+          <label>Comprobar novedades cada (minutos, 0 = nunca)<input name="fetchMinutes" type="number" min="0" max="240"></label>
+          <label class="check"><input name="autoUpdateWhenClean" type="checkbox"> Actualizar sola cuando no haya cambios sin guardar</label>
+          <div class="row"><button class="primary" type="submit">Guardar</button></div>
+        </form>
+        <form id="cloneForm" class="card form">
+          <h3>¿Todavía no tienes el proyecto?</h3>
+          <label>Clonar el repositorio en<input name="dest" placeholder="Ruta absoluta de una carpeta nueva"></label>
+          <div class="row"><button type="submit">Clonar</button></div>
+        </form>
+        <div class="card"><h3>Respaldos locales</h3><p class="muted">Copias de lo no guardado que el Hub hace antes de actualizar o al iniciar. No tocan tu carpeta.</p><ul id="snapshotsList" class="plain"></ul><button class="small" data-op="respaldo">Crear respaldo ahora</button></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Operación en curso -->
+  <div class="drawer hidden" id="drawer">
+    <div class="drawer-head"><b id="opTitle">Operación</b><span id="opTimer" class="muted"></span><button class="ghost small" id="drawerClose">Cerrar</button></div>
+    <ol id="opSteps" class="steps"></ol>
+    <div id="opResult" class="result"></div>
+  </div>
+
+  <dialog id="dialog"><form method="dialog" id="dialogForm"></form></dialog>
+  <div id="toast" class="toast"></div>
+  <script src="app.js" type="module"></script>
+</body>
+</html>

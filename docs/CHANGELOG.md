@@ -7,12 +7,17 @@
 - Cerrar la ventana del juego ya no deja generadores de sonido sin liberar: se espera 0,1 s a que el servidor de audio los suelte antes de salir.
 
 ### Cambiado
+- Nuevo flujo de trabajo: el día a día se publica directamente en `develop`, sin issues ni pull requests obligatorios. `main` queda como rama estable protegida. Los comandos `desarrollar`, `revisar`, `integrar` y `finalizar ISSUE` se sustituyen por INICIAR, SINCRONIZAR y FINALIZAR.
 - El código se divide en `presentation/`, `gameplay/` y `core/`. La simulación, el contenido del mundo y la imagen no cambian: ver las huellas en los PR.
 - `demo_world.gd` queda como composición. Clima, luces, entorno, HUD, colisiones y mallas de la pista tienen su propio módulo.
 - Las pruebas se agrupan por departamento.
 - Los PR se fusionan cuando la CI pasa, sin esperar la aprobación del otro desarrollador, salvo si tocan archivos de su departamento. `main` exige las pruebas de Linux y Windows en lugar de una aprobación.
 
 ### Añadido
+- **Circuit Rally Hub** (`tools/hub/`): launcher de escritorio para Linux y Windows. Abre el juego, Godot, Art Studio, Gameplay Lab y Blender; actualiza, publica y sincroniza con una acción; muestra la actividad de ambos desarrolladores, las tareas (Issues) en cuatro estados, el contexto compartido, los registros del juego y las pruebas; abre Claude Code y Codex en el proyecto.
+- Instrucciones **INICIAR**, **SINCRONIZAR** y **FINALIZAR** (`node tools/hub/rally.mjs`), las mismas que usa el Hub: respaldo local de lo no guardado, integración sin force push, rama `rescate/…` ante conflictos, bloqueo de secretos, temporales y archivos de más de 50 MB, y comprobaciones antes de publicar.
+- Contexto compartido para los asistentes en `studio/`: estado, coordinación y un registro de sesiones por desarrollador.
+- Estrategia de recursos grandes en `docs/RECURSOS.md`.
 - Valle Andino Rally, fase 2 (#40): ruta de punto a punto de 25.000 m medidos en 3D, seis sectores, 120 curvas, de 1.450 a 2.300 m. Se genera de forma determinista desde `core/track_data/rally/valle_andino.json` y se conduce con la física actual (16:57 con el piloto automático). Aún sin mallas ni colisiones: ver `docs/VALLE_ANDINO_RALLY.md`.
 - Herramientas `tools/dev/rally_route_report.gd` (validación, vista cenital y perfil) y `tools/dev/rally_full_drive.gd` (recorrido completo).
 - Contratos `VehicleState`, `RaceState` y `WeatherState`.

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Circuit Rally">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff3b3f"/>
+      <stop offset="1" stop-color="#b3121a"/>
+    </linearGradient>
+    <clipPath id="c"><path d="M58 20h170l-30 216H28z"/></clipPath>
+  </defs>
+  <rect width="256" height="256" rx="44" fill="#0d0e11"/>
+  <path d="M58 20h170l-30 216H28z" fill="#17191d"/>
+  <g clip-path="url(#c)">
+    <path d="M0 176 256 104v26L0 202z" fill="url(#g)"/>
+    <path d="M0 214 256 142v10L0 224z" fill="#fff" opacity=".9"/>
+  </g>
+  <path d="M150 62h-38c-24 0-40 15-44 38l-6 36c-4 23 8 38 32 38h38l4-24h-34c-9 0-13-5-12-14l5-30c2-9 7-14 16-14h34z" fill="#fff"/>
+  <path d="M158 62h34c20 0 31 12 28 31-2 14-11 24-24 28l16 53h-27l-14-49h-7l-8 49h-25zm22 22-4 26h9c8 0 13-4 14-12 1-9-3-14-11-14z" fill="#fff"/>
+</svg>

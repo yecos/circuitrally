@@ -207,7 +207,7 @@ Propuesta de contrato para niyes112 (`RaceState` o un `StageState` nuevo): `stag
 
 ### F7 — Rally Track Studio (#46)
 
-Escena `scenes/development/rally_track_studio.tscn`, abierta con `rally.sh track-studio`: vista cenital y vuelo libre, sectores, segmentos activos, perfil, pendientes, curvas, checkpoints y colisiones; teletransporte a cualquier km con los `spawn_points`; iluminación; medición. El minimapa se dibuja desde `positions`, como hace hoy el informe.
+Escena `scenes/development/rally_track_studio.tscn`, abierta desde Circuit Rally Hub (sección Godot) o con `node tools/hub/rally.mjs escena rally_track_studio`: vista cenital y vuelo libre, sectores, segmentos activos, perfil, pendientes, curvas, checkpoints y colisiones; teletransporte a cualquier km con los `spawn_points`; iluminación; medición. El minimapa se dibuja desde `positions`, como hace hoy el informe.
 
 ### F8 — Assets (#47)
 

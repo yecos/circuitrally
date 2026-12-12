@@ -1,8 +1,8 @@
 ---
 name: iniciar
-description: Iniciar una sesión de trabajo en Circuit Rally: identidad, departamento, tareas y archivos en uso.
+description: INICIAR una sesión de trabajo en Circuit Rally: identidad, respaldo, novedades de develop, avances del otro desarrollador, Godot y tareas.
 ---
 
-Ejecuta `scripts/dev/rally.sh iniciar` en Linux o `scripts/dev/rally.ps1 iniciar` en Windows.
+Ejecuta `node tools/hub/rally.mjs iniciar` desde la raíz del proyecto (Linux y Windows).
 
-Resume la cuenta, el departamento, las tareas disponibles y los archivos que otros PR tienen en uso. Lee el AGENTS.md del departamento. No modifiques archivos todavía. Si hay trabajo local sin guardar, avisa y no cambies de rama.
+Lee después `studio/estado.md`, `studio/coordinacion.md` y la última entrada del otro desarrollador en `studio/sesiones/`, y el `AGENTS.md` de la carpeta en la que se vaya a trabajar. Resume: quién eres, qué publicó el otro, avisos (conflictos, operaciones a medias, Godot) y tus tareas. No modifiques archivos todavía. Si el comando informa de un conflicto, explica qué archivos y qué opciones hay; no descartes nada.

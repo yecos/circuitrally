@@ -1,8 +1,6 @@
 ---
 name: estado
-description: Consultar el avance de ambos departamentos de Circuit Rally.
+description: Consultar el estado de Circuit Rally y los avances recientes de ambos desarrolladores.
 ---
 
-Ejecuta `scripts/dev/rally.sh estado` en Linux o `scripts/dev/rally.ps1 estado` en Windows.
-
-Resume por departamento lo terminado, lo que está en curso y lo bloqueado, los PR pendientes de revisión y la próxima acción de cada persona. No modifiques nada.
+Ejecuta `node tools/hub/rally.mjs estado` y `node tools/hub/rally.mjs actividad`. Resume rama, cambios pendientes, novedades por descargar, estado de la CI, últimos avances de cada desarrollador y cambios que requieren coordinación. No modifiques nada.

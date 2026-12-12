@@ -1,30 +1,23 @@
 # Incorporación en Windows
 
-1. Acepta la invitación al repositorio y al [tablero](https://github.com/users/yecos/projects/2).
-2. Instala las herramientas en PowerShell:
+1. Herramientas, en PowerShell:
 
-       winget install Git.Git GitHub.cli Python.Python.3.13
+       winget install Git.Git GitHub.cli OpenJS.NodeJS.LTS Python.Python.3.13
 
-   Git incluye Git Bash, necesario para los comandos de trabajo.
-3. Descarga [Godot 4.7.2 para Windows](https://github.com/godotengine/godot-builds/releases/tag/4.7.2-stable) (`win64.exe.zip`) y descomprímelo. Indica dónde está el ejecutable **de consola**:
+2. Godot: descarga [Godot 4.7.2 para Windows](https://github.com/godotengine/godot-builds/releases/tag/4.7.2-stable) (`win64.exe.zip`) y descomprímelo, por ejemplo en `C:\Godot`. El Hub lo busca en el escritorio, Descargas, `C:\Godot` y Archivos de programa; si no lo encuentra, indica la ruta en *Configuración*.
+3. Cuenta de GitHub, en una ventana nueva de PowerShell: `gh auth login` y después `gh auth setup-git`.
+4. Instala el Hub. Si todavía no tienes el proyecto, el instalador lo clona:
 
-       setx GODOT_BIN "C:\Godot\Godot_v4.7.2-stable_win64_console.exe"
+       powershell -ExecutionPolicy Bypass -File tools\hub\install\windows.ps1
 
-   Abre una ventana nueva de PowerShell para que tenga efecto.
-4. Autentica tu cuenta: `gh auth login` y `gh auth refresh -s project`. Comprueba que `gh api user --jq .login` devuelve tu usuario.
-5. Clona y prueba:
-
-       git clone https://github.com/yecos/circuitrally.git
-       cd circuitrally
-       scripts/dev/test.ps1
-
-6. Juega: `& $env:GODOT_BIN --path .`
-7. Empieza a trabajar: `scripts/dev/rally.ps1 iniciar`
+   Sin el proyecto descargado, primero `git clone --branch develop https://github.com/yecos/circuitrally.git` y luego el comando anterior desde esa carpeta. Crea accesos directos en el escritorio y en el menú Inicio.
+5. Abre «Circuit Rally Hub» y pulsa *Iniciar sesión* (o di INICIAR a tu asistente).
 
 ## Problemas habituales
 - **«La ejecución de scripts está deshabilitada»**: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
-- **Las pruebas no muestran texto**: estás usando el Godot sin `_console`.
+- **Las pruebas no muestran texto**: el Hub usa el Godot `_console.exe` si está junto al normal; mantén los dos archivos del zip juntos.
 - **Funciona en Windows y falla en CI**: suele ser una diferencia de mayúsculas en una ruta. Linux las distingue.
+- **El Hub no abre ventana**: necesita Microsoft Edge o Chrome (Edge viene con Windows). Si no, abre `http://127.0.0.1:47820` en cualquier navegador.
 
-## Controles
+## Controles del juego
 W/S acelerar y frenar, A/D girar, Espacio turbo, E boxes, R repetición, T hora del día, Y lluvia.

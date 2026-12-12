@@ -1,8 +1,10 @@
 ---
 name: finalizar
-description: Publicar una tarea terminada de Circuit Rally y abrir su Pull Request.
+description: FINALIZAR una sesión de trabajo en Circuit Rally: pruebas, resumen para el otro desarrollador y publicación en develop.
 ---
 
-Ejecuta `scripts/dev/rally.sh finalizar ISSUE CUERPO.md` en Linux o `scripts/dev/rally.ps1 finalizar ISSUE CUERPO.md` en Windows.
+1. Revisa el trabajo de la sesión (`git status`, `git diff --stat origin/develop`).
+2. Si cambió algo visible o jugable, añade una línea en `docs/CHANGELOG.md`. Si tocaste archivos compartidos o del otro departamento, anótalo en `studio/coordinacion.md`.
+3. Ejecuta `node tools/hub/rally.mjs finalizar --resumen "qué se hizo, en 2-4 frases" --siguiente "qué queda"`.
 
-Antes ejecuta el flujo revisar. Actualiza docs/CHANGELOG.md y la documentación afectada, y confirma los cambios. Redacta CUERPO.md fuera del repositorio siguiendo .github/pull_request_template.md, con pruebas ejecutadas, limitaciones y `Closes #ISSUE`. Fusiona el PR solo si el usuario lo pide y la CI ha pasado; si toca archivos del otro departamento, espera antes su revisión.
+El comando ejecuta las pruebas del departamento e integración, escribe el resumen en `studio/sesiones/CUENTA.md` y publica. Si las pruebas fallan, deja el trabajo en una rama `respaldo/…` sin tocar develop: informa de los fallos reales. Actualiza el estado de las tareas afectadas en el Hub o con `gh issue`.

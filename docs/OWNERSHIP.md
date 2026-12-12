@@ -1,22 +1,18 @@
 # Propiedad de archivos
 
-La fuente de verdad es `.github/CODEOWNERS`. Este documento explica cómo se aplica.
+Cada desarrollador tiene carpetas propias para que los dos puedan trabajar a la vez sin tocar los mismos archivos. No es un permiso: es un acuerdo para evitar conflictos.
 
 | Responsable | Archivos |
 | --- | --- |
-| **yecos** — arte, presentación y audio | `presentation/`, `assets/`, `tests/presentation/`, `tools/generate_assets_blender.py`, `scenes/development/art_studio*`, `docs/ART_DIRECTION.md` |
-| **niyes112** — jugabilidad | `gameplay/`, `tests/gameplay/`, `scenes/development/gameplay_lab*`, `docs/GAME_DESIGN.md` |
-| **Ambos** | Todo lo demás: `core/`, `scenes/main.tscn`, `project.godot`, `tests/integration/`, `tools/`, `.github/`, documentación |
+| **yecos** (Mateo) — diseño, vehículos, escenarios, materiales, luz y ambientación | `presentation/`, `assets/`, `tests/presentation/`, `tools/generate_assets_blender.py`, `scenes/development/art_studio*`, `docs/ART_DIRECTION.md` |
+| **niyes112** — mecánicas, físicas, controles e IA | `gameplay/`, `tests/gameplay/`, `scenes/development/gameplay_lab*`, `docs/GAME_DESIGN.md` |
+| **Ambos** | Todo lo demás: `core/`, `scenes/main.tscn`, `project.godot`, `tests/integration/`, `tools/`, `.github/`, `docs/`, `studio/` |
 
-## Qué hace cada mecanismo
-- **CODEOWNERS** avisa al responsable para que revise si quiere. No impide editar archivos ni fusionar.
-- **Cambios entre departamentos** (`.github/workflows/ownership.yml`) falla si un PR modifica archivos del otro departamento sin coordinación. Mover un archivo ajeno también cuenta.
-- **Protección de `main`**: exige un PR y que pasen los trabajos de *Godot validation* (pruebas en Linux y Windows, compilación, juego exportado, recursos y arquitectura). No exige aprobaciones, para que nadie quede bloqueado esperando al otro. *Cambios entre departamentos* no es obligatoria: si falla, se espera la revisión del responsable antes de fusionar.
+## Cambios en carpetas del otro o en archivos compartidos
+Añade una línea en `studio/coordinacion.md` (fecha, quién, qué y por qué) y publica con SINCRONIZAR. El otro la verá al INICIAR. Si el cambio es grande, avisa antes.
 
-## Cambios entre departamentos
-1. Abre un issue de integración con el archivo, el motivo y el comportamiento esperado.
-2. Asígnalo al responsable del archivo. Lo habitual es que haga él el cambio.
-3. Si acordáis que lo haga quien lo pide, añade `Coordinación: #N` a la descripción del PR o la etiqueta `coordinado`.
-4. El responsable del archivo revisa el PR.
+Circuit Rally Hub muestra en *Actividad* los commits que tocan carpetas del otro departamento.
 
-Para cambiar el reparto, modifica CODEOWNERS y este documento en un mismo PR de integración.
+## Mecanismos
+- `.github/CODEOWNERS` y la comprobación *Cambios entre departamentos* solo actúan en pull requests (por ejemplo, de develop a main). No bloquean el trabajo diario en develop.
+- `main` exige un PR y que pasen las pruebas de Linux y Windows, la compilación y el juego exportado. No exige aprobaciones.
