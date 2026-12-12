@@ -31,7 +31,7 @@ Para un cambio experimental o que afecta a la vez a sistemas importantes, crea u
 Cada asistente necesita su propia carpeta: `git worktree add ../circuitrally-NOMBRE develop`. Solo una copia del juego puede usar el puerto local 8650 del puente Hermes; las demás muestran un error de puerto.
 
 ## Pruebas
-`node tools/hub/rally.mjs pruebas [suite…]`, o `scripts/dev/test.sh` (Linux) y `scripts/dev/test.ps1` (Windows). Suites: `validate`, `presentation`, `gameplay`, `integration`. Las del propio Hub: `node --test tools/hub/test/`.
+`node tools/hub/rally.mjs pruebas [suite…]`, o `scripts/dev/test.sh` (Linux) y `scripts/dev/test.ps1` (Windows). Suites: `validate`, `presentation`, `gameplay`, `integration`. Las del propio Hub: `node --test "tools/hub/test/*.test.mjs"`.
 
 Para demostrar que una refactorización no cambia el juego, genera la huella antes y después y compárala:
 

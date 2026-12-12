@@ -35,7 +35,7 @@ jobs:
         with:
           node-version: 22
       - name: Sincronización y conflictos con repositorios temporales
-        run: node --test tools/hub/test/
+        run: node --test "tools/hub/test/*.test.mjs"
       - name: Los comandos arrancan
         run: node tools/hub/rally.mjs ayuda
 

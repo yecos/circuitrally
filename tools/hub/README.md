@@ -29,7 +29,7 @@ tools/hub/
   lib/context.mjs    studio/: estado, coordinación y sesiones
   lib/launchers.mjs  terminal, Claude Code y Codex
   ui/                interfaz (HTML, CSS y JS sin dependencias)
-  test/              pruebas: node --test tools/hub/test/
+  test/              pruebas: node --test "tools/hub/test/*.test.mjs"
 ```
 
 Datos fuera del repositorio:
