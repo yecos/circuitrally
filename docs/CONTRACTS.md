@@ -79,7 +79,7 @@ Señales `track_rebuilt()` cuando cambia la geometría y `surface_wetness_change
 ### Rutas de punto a punto
 `RallyRoute` hereda de `TrackSpline` y responde a las mismas llamadas, con estas diferencias: `get_length()` es la distancia de salida a meta; las fracciones se recortan a 0..1 en lugar de dar la vuelta; `get_sector_index()` va de 1 a 6; no hay boxes; `contains_surface_corridor()` es siempre verdadero y `get_drivable_surface_height()` incluye el terreno de la ruta; los métodos de edición devuelven `false`.
 
-Llamadas propias, por distancia en metros desde la salida: `stage_length()`, `distance_at(posición, pista = -1)`, `frame_at_distance()`, `transform_at_distance()`, `spawn_transform(distancia, elevación)`. Los datos completos (ancho, peralte, pendiente, superficie, sector, marcas, curvas, eventos y segmentos) están en `RallyRoute.data` (`RallyRouteData`). Detalle en [VALLE_ANDINO_RALLY.md](VALLE_ANDINO_RALLY.md).
+Llamadas propias, por distancia en metros desde la salida: `stage_length()`, `distance_at(posición, pista = -1)`, `frame_at_distance()`, `transform_at_distance()`, `spawn_transform(distancia, elevación)`, `terrain_height(posición)`. El terreno está en `RallyRoute.terrain` (`RallyTerrain`): `height_at(x, z)`, `sample(x, z)` con las zonas de muro, `water_level_at(x, z)`, `rivers`, `platforms` y `reservations()`. Los datos completos (ancho, peralte, pendiente, superficie, sector, marcas, curvas, eventos y segmentos) están en `RallyRoute.data` (`RallyRouteData`). Detalle en [VALLE_ANDINO_RALLY.md](VALLE_ANDINO_RALLY.md).
 
 ## Repetición
 `ReplayManager3D` emite `replay_started`, `replay_pose_requested(pose: Transform3D)` y `replay_finished`. El coche responde con `begin_replay()`, `set_replay_pose()` y `end_replay()`.
