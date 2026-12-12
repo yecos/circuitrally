@@ -89,9 +89,7 @@ func _init() -> void:
 	)
 
 	world.queue_free()
-	await process_frame
-	await process_frame
-	quit(0)
+	CleanExit.quit(self)
 
 func _count_named(node: Node, wanted: String) -> int:
 	var count := 1 if String(node.name) == wanted else 0

@@ -33,8 +33,18 @@ var _performance: Label
 var _frame_times: PackedFloat32Array = []
 var _measure_left: float = 0.0
 var _draw_calls: float = 0.0
+var _closing: bool = false
+
+## Cierra sin dejar sonidos sin liberar (#31). Ver CleanExit.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and not _closing:
+		_closing = true
+		var tree := get_tree()
+		queue_free()
+		CleanExit.quit(tree)
 
 func _ready() -> void:
+	get_tree().auto_accept_quit = false
 	_lighting = LightingRig3D.new()
 	add_child(_lighting)
 	_turntable = Node3D.new()

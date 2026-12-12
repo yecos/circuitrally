@@ -68,6 +68,4 @@ func _init() -> void:
 
 	print("HGE_CONTRACTS_OK speed_kmh=", snappedf(plain.speed_kmh, 0.1), " trajectory=identical")
 	world.queue_free()
-	await process_frame
-	await process_frame
-	quit(0)
+	CleanExit.quit(self)
