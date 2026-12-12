@@ -36,6 +36,10 @@ jobs:
       - if: matrix.os == 'windows'
         shell: pwsh
         run: ./scripts/dev/test.ps1 -Suites ${{ matrix.suite }}
+      - name: Comandos de trabajo en Windows
+        if: matrix.os == 'windows' && matrix.suite == 'validate'
+        shell: pwsh
+        run: ./scripts/dev/rally.ps1
 
   build:
     name: Compilar Windows y Linux

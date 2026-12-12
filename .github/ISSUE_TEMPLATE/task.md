@@ -1,12 +1,13 @@
 ---
 name: Tarea de desarrollo
-about: Funcionalidad, arte o mejora
+about: Funcionalidad, arte, jugabilidad o integración
 title: ''
 labels: ''
 assignees: ''
 ---
 ## Objetivo
-## Responsable
-## Archivos o módulos reservados
 ## Criterios de aceptación
-## Pruebas
+- [ ]
+## Archivos permitidos
+## Dependencias
+## Pruebas necesarias

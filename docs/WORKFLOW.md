@@ -1,10 +1,38 @@
-# Flujo colaborativo
-1. Aceptar invitación GitHub con la cuenta propia. Autenticar gh y comprobar identidad.
-2. Clonar https://github.com/yecos/circuitrally.git. Abrir project.godot con Godot 4.7.2.
-3. Antes de trabajar: git status; git fetch origin; gh issue list; gh pr list.
-4. Con árbol limpio: git switch main; git pull --ff-only; git switch -c feat/USUARIO/TAREA.
-5. Asignar issue y declarar los archivos o módulos a tocar. Coordinar si hay solapamientos.
-6. Ejecutar scripts/dev/test.sh (Linux) o scripts/dev/test.ps1 (Windows). Revisar también visualmente en Godot.
-7. git add solo archivos de la tarea; git commit; git push -u origin HEAD; gh pr create.
-8. El otro miembro revisa; integrar solo cuando pruebas y revisión estén conformes.
-Nunca compartir tokens. GitHub Issues y PR son la memoria operativa; el proyecto compartido de ChatGPT es opcional.
+# Flujo de trabajo
+
+Los comandos están descritos en `AGENTS.md`. En Windows, sustituye `rally.sh` por `rally.ps1`.
+
+1. **Iniciar.** `scripts/dev/rally.sh iniciar` muestra tus tareas y los archivos que otros PR tienen en uso.
+2. **Elegir tarea.** En el [tablero](https://github.com/users/yecos/projects/2), toma una tuya en *Ready*. Las que tienen dependencias abiertas esperan en *Backlog*.
+3. **Desarrollar.** `scripts/dev/rally.sh desarrollar 12 audio/yecos/sonido-motor` crea la rama desde `origin/main`. Haz commits pequeños y solo con archivos de la tarea.
+4. **Revisar.** `scripts/dev/rally.sh revisar`, más una comprobación visual en Godot si el cambio se ve o se oye.
+5. **Finalizar.** Actualiza `docs/CHANGELOG.md` y ejecuta `scripts/dev/rally.sh finalizar 12 cuerpo.md`.
+6. **Fusionar.** Lo hace una persona, con la aprobación del otro desarrollador y la CI correcta.
+
+## Estados del tablero
+| Estado | Significado |
+| --- | --- |
+| Backlog | Sin preparar o con dependencias abiertas |
+| Ready | Se puede empezar |
+| In Progress | Hay una rama activa |
+| Blocked | Detenida; el motivo está en el issue |
+| Review | PR abierto |
+| Testing | Aprobada, en prueba manual |
+| Done | Fusionada y comprobada |
+
+*Responsable* es el campo Assignees y *versión objetivo* es el campo Milestone. Las dependencias están en cada issue («Blocked by») y en el campo Dependencias.
+
+## Varias sesiones a la vez
+Cada agente necesita su propia carpeta. `rally.sh desarrollar ISSUE RAMA --worktree` la crea junto al proyecto. Al terminar, `git worktree remove ../circuitrally-NOMBRE`. Solo una copia del juego puede usar el puerto local 8650 del puente Hermes; las demás muestran un error de puerto.
+
+## Pruebas
+`scripts/dev/test.sh` (Linux) y `scripts/dev/test.ps1` (Windows) ejecutan todo. Para una parte: `test.sh gameplay` o `test.ps1 -Suites gameplay`. Suites: `validate`, `presentation`, `gameplay`, `integration`.
+
+Para demostrar que una refactorización no cambia el juego, genera la huella antes y después y compárala:
+
+    godot --headless --fixed-fps 60 --path . --script tools/dev/regression_fingerprint.gd -- sim antes.txt
+
+GitHub Actions repite las pruebas en ambos sistemas, compila y arranca los juegos exportados y publica los artefactos durante 14 días.
+
+## PR apilados
+Si una rama parte de otra aún sin fusionar, su PR usa esa rama como base. Se fusionan en orden, empezando por el más antiguo. Usa `RALLY_BASE=origin/otra-rama` con los comandos.
