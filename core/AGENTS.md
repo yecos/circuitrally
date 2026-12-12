@@ -2,7 +2,7 @@
 
 Datos del circuito, estado compartido, contratos e integración de ambos departamentos.
 
-- Todo cambio aquí afecta a los dos: usa una rama `integration/…`, un issue de integración y la revisión del otro desarrollador.
+- Todo cambio aquí afecta a los dos: usa una rama `integration/…` y un issue de integración, y menciona al otro desarrollador en el PR. Su revisión es opcional; la CI es obligatoria.
 - Solo `core/integration/` puede conocer a la vez `gameplay/` y `presentation/`. El resto de `core/` no depende de ninguno.
 - `docs/CONTRACTS.md` describe los contratos; actualízalo en el mismo PR.
 - Mantén los contratos pequeños: añade un campo solo cuando alguien lo necesita, con tipo y unidad.
