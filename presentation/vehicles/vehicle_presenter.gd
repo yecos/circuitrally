@@ -17,6 +17,9 @@ var effects: VehicleEffects3D
 var _visual: Node3D
 var _visual_detail_rig: Node3D
 var _wheel_nodes: Array[Node3D] = []
+var _wheel_rest_y: Array[float] = []
+var _gt_lod := 0
+var _gt_lod_timer := 0.0
 var _weather_wetness: float = 0.0
 var _night_factor: float = 0.0
 var _headlight_lights: Array[SpotLight3D] = []
@@ -53,6 +56,7 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	if state.active:
+		_update_gt_lod(delta)
 		_update_visuals(delta)
 
 func _on_impact_registered(impact_speed_mps: float, _impulse_ns: float) -> void:
@@ -65,8 +69,10 @@ func _build_visual() -> void:
 	var built: Dictionary = RaceCarVisual3D.build(self, body_color, accent_color)
 	_visual = built.root as Node3D
 	_wheel_nodes.clear()
+	_wheel_rest_y.clear()
 	for wheel in built.wheels:
 		_wheel_nodes.append(wheel as Node3D)
+		_wheel_rest_y.append((wheel as Node3D).position.y)
 
 func _build_visual_details() -> void:
 	_visual_detail_rig = Node3D.new()
@@ -90,6 +96,18 @@ func _build_visual_details() -> void:
 	_brake_light_material.emission_energy_multiplier = 0.75
 
 	var carbon := RaceCarVisual3D.material(Color("#0d1116"), 0.42, 0.22)
+	if _visual.has_meta("gt_art_candidate"):
+		for side in [-1.0, 1.0]:
+			var beam := SpotLight3D.new()
+			beam.position = Vector3(side * 0.48, 0.40, -1.55)
+			beam.rotation_degrees.x = -5.0
+			beam.light_color = Color("#fff0c8")
+			beam.light_energy = 0.0
+			beam.spot_range = 42.0
+			beam.spot_angle = 31.0
+			_visual_detail_rig.add_child(beam)
+			_headlight_lights.append(beam)
+		return
 	for side in [-1.0, 1.0]:
 		_visual_detail_rig.add_child(
 			RaceCarVisual3D.box(
@@ -204,4 +222,58 @@ func _update_visuals(delta: float) -> void:
 
 		var suspension_load := absf(state.lateral_accel_g) * 0.014 + absf(state.longitudinal_accel_g) * 0.010
 		var suspension_wave := sin(Time.get_ticks_msec() * 0.013 + float(i)) * 0.010
-		wheel.position.y = 0.28 + suspension_wave - suspension_load * (1.0 if i % 2 == 0 else -1.0)
+		wheel.position.y = _wheel_rest_y[i] + suspension_wave - suspension_load * (1.0 if i % 2 == 0 else -1.0)
+
+# Distance-based visual mesh replacement; never touches the physics body.
+func _update_gt_lod(delta: float) -> void:
+	if not is_instance_valid(_visual) or not _visual.has_meta("gt_variant"):
+		return
+	_gt_lod_timer += delta
+	if _gt_lod_timer < 0.25:
+		return
+	_gt_lod_timer = 0.0
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var distance := global_position.distance_to(camera.global_position)
+	var target := _gt_lod
+	match _gt_lod:
+		0:
+			if distance > 65.0: target = 2
+			elif distance > 28.0: target = 1
+		1:
+			if distance < 22.0: target = 0
+			elif distance > 65.0: target = 2
+		2:
+			if distance < 22.0: target = 0
+			elif distance < 55.0: target = 1
+	if target == _gt_lod:
+		return
+	_switch_gt_lod(target)
+
+func _switch_gt_lod(target: int) -> void:
+	var variant := int(_visual.get_meta("gt_variant"))
+	var path := "res://assets/vehicles/gt_r%d/gt_r%d_lod%d.glb" % [variant, variant, target]
+	if not ResourceLoader.exists(path):
+		return
+	var replacement := (load(path) as PackedScene).instantiate() as Node3D
+	var next_wheels := AssetLibrary3D.car_wheels(replacement)
+	if next_wheels.size() != 4:
+		replacement.free()
+		return
+	replacement.transform = _visual.transform
+	replacement.set_meta("gt_art_candidate", true)
+	replacement.set_meta("gt_variant", variant)
+	var old := _visual
+	remove_child(old)
+	replacement.name = "RaceCarVisual"
+	add_child(replacement)
+	_visual = replacement
+	for i in range(4):
+		var rest := next_wheels[i].position.y
+		next_wheels[i].rotation = _wheel_nodes[i].rotation
+		next_wheels[i].position.y = rest + _wheel_nodes[i].position.y - _wheel_rest_y[i]
+		_wheel_rest_y[i] = rest
+	_wheel_nodes.assign(next_wheels)
+	old.queue_free()
+	_gt_lod = target
