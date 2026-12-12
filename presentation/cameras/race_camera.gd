@@ -25,6 +25,8 @@ var _smoothed_roll: float = 0.0
 func _ready() -> void:
 	current = true
 	fov = base_fov
+	# La cámara se mueve en cada fotograma; no debe interpolarse ella misma.
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 
 	if target:
 		_smoothed_target = target.global_position
@@ -33,8 +35,11 @@ func _process(delta: float) -> void:
 	if target == null or state == null:
 		return
 
-	var forward := -target.global_transform.basis.z.normalized()
-	var right := target.global_transform.basis.x.normalized()
+	# Posición del coche interpolada entre pasos de física: movimiento suave a cualquier FPS.
+	var target_transform := target.get_global_transform_interpolated()
+	var target_position := target_transform.origin
+	var forward := -target_transform.basis.z.normalized()
+	var right := target_transform.basis.x.normalized()
 	var lateral_velocity := state.lateral_speed_body
 	var drift_target_offset := clampf(lateral_velocity * drift_look_gain, -3.0, 3.0)
 	var drift_camera_offset := clampf(lateral_velocity * drift_follow_gain, -1.05, 1.05)
@@ -53,13 +58,13 @@ func _process(delta: float) -> void:
 	var shake_y := sin(clock * 31.0 + 1.7) * shake_strength * 0.65
 
 	var desired_position := (
-		target.global_position
+		target_position
 		+ Vector3.UP * (height + shake_y)
 		- forward * dynamic_distance
 		+ right * (drift_camera_offset + shake_x)
 	)
 	var desired_target := (
-		target.global_position
+		target_position
 		+ forward * (look_ahead + speed_ratio * 2.8)
 		+ right * drift_target_offset
 		+ Vector3.UP * 0.40

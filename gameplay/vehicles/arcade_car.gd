@@ -27,16 +27,16 @@ extends CharacterBody3D
 @export var wheelbase: float = 2.62
 @export var cg_to_front: float = 1.18
 @export var cg_height: float = 0.48
-@export var tire_mu: float = 1.18
+@export var tire_mu: float = 1.26
 @export var front_cornering_stiffness: float = 82000.0
-@export var rear_cornering_stiffness: float = 80000.0
+@export var rear_cornering_stiffness: float = 90000.0
 @export var max_steer_low_speed_deg: float = 29.0
-@export var max_steer_high_speed_deg: float = 8.5
+@export var max_steer_high_speed_deg: float = 5.0
 @export var aero_drag_coefficient_area: float = 0.72
 @export var rolling_resistance_coefficient: float = 0.016
-@export var stability_assist: float = 0.24
-@export var max_controlled_slip_deg: float = 30.0
-@export var spin_recovery_strength: float = 12.0
+@export var stability_assist: float = 0.36
+@export var max_controlled_slip_deg: float = 25.0
+@export var spin_recovery_strength: float = 15.0
 @export var surface_grip_offroad: float = 0.58
 
 @export_group("Collision Physics")
@@ -53,7 +53,7 @@ extends CharacterBody3D
 @export var brake_rise_rate: float = 9.0
 @export var brake_release_rate: float = 11.0
 @export var steering_input_rate: float = 4.8
-@export var steering_return_rate: float = 7.0
+@export var steering_return_rate: float = 8.5
 @export var countersteer_input_rate: float = 8.5
 @export var input_deadzone: float = 0.015
 
@@ -154,6 +154,8 @@ var _shift_from_gear: int = 1
 var _shift_committed: bool = false
 var _shift_kick: float = 0.0
 var _stationary_reverse_hold: float = 0.0
+## Verdadero mientras se frena solo con la acción "brake" (Espacio): frena sin meter marcha atrás.
+var _brake_only: bool = false
 var _steering_reversal_target: float = 0.0
 var _autopilot_stuck_time: float = 0.0
 var _pre_move_velocity: Vector3 = Vector3.ZERO
@@ -196,6 +198,13 @@ func _physics_process(delta: float) -> void:
 	else:
 		throttle = Input.get_action_strength("accelerate")
 		brake_reverse = Input.get_action_strength("brake_reverse")
+		var brake_only := Input.get_action_strength("brake")
+		# Se mantiene hasta que el freno se suelta del todo, para que no entre la reversa al soltar.
+		if brake_only > 0.01 and brake_reverse <= 0.01:
+			_brake_only = true
+		elif brake_reverse > 0.01 or brake_input <= 0.08:
+			_brake_only = false
+		brake_reverse = maxf(brake_reverse, brake_only)
 		steer = Input.get_axis("steer_left", "steer_right")
 		boost = Input.is_action_pressed("boost")
 		pit_requested = Input.is_action_pressed("pit_service")
@@ -206,7 +215,7 @@ func _physics_process(delta: float) -> void:
 	in_pit_lane = track != null and track.is_in_pit_zone(global_position)
 	is_offroad = track != null and not track.is_on_track(global_position, -0.20)
 
-	_update_transmission(delta, not autopilot_enabled)
+	_update_transmission(delta, not autopilot_enabled and not _brake_only)
 	_step_vehicle_dynamics(delta, boost)
 	_apply_world_motion(delta)
 	_update_surface_height()
@@ -256,6 +265,8 @@ func begin_replay() -> void:
 	replay_mode = true
 	input_enabled = false
 	autopilot_enabled = false
+	# La repetición coloca el coche en cada fotograma: sin interpolación de física.
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 
 func set_replay_pose(pose: Transform3D) -> void:
 	if not replay_mode:
@@ -273,6 +284,9 @@ func end_replay() -> void:
 	autopilot_enabled = _replay_saved.autopilot_enabled
 	replay_mode = false
 	_replay_saved = {}
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_INHERIT
+	if is_inside_tree():
+		reset_physics_interpolation()
 
 func _update_driver_inputs(
 	delta: float,
@@ -348,7 +362,7 @@ func _step_vehicle_dynamics(delta: float, boost: bool) -> void:
 
 	# Reverse is intentionally more stable and kinematic at low speed.
 	# It also handles the launch from standstill after R is engaged.
-	if current_gear == -1 and brake_input > 0.01 and longitudinal_speed <= 0.25:
+	if current_gear == -1 and brake_input > 0.01 and not _brake_only and longitudinal_speed <= 0.25:
 		_step_reverse_dynamics(delta, steering_angle, surface_mu)
 		return
 	if longitudinal_speed < -0.15:
@@ -531,7 +545,7 @@ func _step_vehicle_dynamics(delta: float, boost: bool) -> void:
 
 func _step_reverse_dynamics(delta: float, steering_angle: float, surface_mu: float) -> void:
 	var fuel_factor := 1.0 if fuel_liters > 0.01 else 0.0
-	var reverse_throttle := brake_input if current_gear == -1 else 0.0
+	var reverse_throttle := brake_input if current_gear == -1 and not _brake_only else 0.0
 
 	var reverse_drive := max_engine_torque_nm * reverse_ratio * final_drive * driveline_efficiency / wheel_radius
 	reverse_drive *= reverse_throttle * fuel_factor * (acceleration / 25.0)
@@ -541,6 +555,9 @@ func _step_reverse_dynamics(delta: float, steering_angle: float, surface_mu: flo
 	var braking := 0.0
 	if throttle_input > 0.01:
 		braking = throttle_input * _max_brake_force_newtons()
+	# Espacio también frena cuando el coche va hacia atrás.
+	if _brake_only:
+		braking = maxf(braking, brake_input * _max_brake_force_newtons())
 
 	var rolling := rolling_resistance_coefficient * vehicle_mass * GRAVITY_ACCEL
 	var net_force := -reverse_drive + braking + rolling
@@ -768,6 +785,9 @@ func reset_dynamics() -> void:
 	_contact_event_frames.clear()
 	reset_transmission()
 	publish_state()
+	# Tras colocar el coche en otro sitio, que no se dibuje deslizándose desde el anterior.
+	if is_inside_tree():
+		reset_physics_interpolation()
 
 func _apply_world_motion(delta: float) -> void:
 	var forward := -global_transform.basis.z.normalized()

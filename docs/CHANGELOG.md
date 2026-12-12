@@ -2,11 +2,14 @@
 
 ## v7.3 — en desarrollo
 ### Corregido
+- El coche avanzaba a tirones en monitores de más de 60 Hz: la física va a 60 Hz y la cámara lo seguía en cada fotograma. Se activa la interpolación de física, la cámara sigue la posición interpolada y el coche la reinicia al teletransportarse y durante la repetición. La simulación no cambia (huella `sim` idéntica).
 - Cada reconstrucción de la pista dejaba en memoria los árboles rechazados por falta de espacio. Era la causa de los fallos de CI al cerrar Godot.
 - Editar la pista de noche ya no devuelve los focos a su intensidad inicial.
 - Cerrar la ventana del juego ya no deja generadores de sonido sin liberar: se espera 0,1 s a que el servidor de audio los suelte antes de salir.
 
 ### Cambiado
+- Controles: Espacio frena sin meter nunca la marcha atrás (acción `brake`); la marcha atrás sigue en S/↓. El turbo pasa de Espacio a Shift.
+- Conducción más ágil y estable (jugador y rivales comparten física). Valores anterior → nuevo: `tire_mu` 1.18 → 1.26, `rear_cornering_stiffness` 80000 → 90000, `stability_assist` 0.24 → 0.36, `max_controlled_slip_deg` 30 → 25, `spin_recovery_strength` 12 → 15, `max_steer_high_speed_deg` 8.5 → 5.0, `steering_return_rate` 7.0 → 8.5. Medido: tras un volantazo a 120 km/h se estabiliza en 0,70 s (antes 0,85 s); curva a fondo a 90 km/h, deslizamiento máximo 26,9° (antes 32,7°); derrape 20,2° con recuperación en 0,83 s (antes 31,2° y 1,16 s); 0-100 en 6,55 s (antes 7,08 s); frenada 100-0 en 33,7 m (antes 34,4 m).
 - Nuevo flujo de trabajo: el día a día se publica directamente en `develop`, sin issues ni pull requests obligatorios. `main` queda como rama estable protegida. Los comandos `desarrollar`, `revisar`, `integrar` y `finalizar ISSUE` se sustituyen por INICIAR, SINCRONIZAR y FINALIZAR.
 - El código se divide en `presentation/`, `gameplay/` y `core/`. La simulación, el contenido del mundo y la imagen no cambian: ver las huellas en los PR.
 - `demo_world.gd` queda como composición. Clima, luces, entorno, HUD, colisiones y mallas de la pista tienen su propio módulo.

@@ -110,7 +110,7 @@ func _build_hud() -> void:
 	_drift_label.size = Vector2(196, 24)
 	add_child(_drift_label)
 
-	var controls := _make_label("W/S DRIVE  ·  A/D STEER  ·  SPACE BOOST  ·  E PIT  ·  R REPLAY  ·  T TIME  ·  Y RAIN", 12)
+	var controls := _make_label("W/S DRIVE  ·  A/D STEER  ·  SPACE BRAKE / SHIFT BOOST  ·  E PIT  ·  R REPLAY  ·  T TIME  ·  Y RAIN", 12)
 	controls.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	controls.position = Vector2(279, 671)
 	controls.size = Vector2(722, 20)
