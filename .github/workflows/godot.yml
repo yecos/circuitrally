@@ -2,38 +2,100 @@ name: Godot validation
 on:
   pull_request:
   push:
-    branches: [main, setup/collaboration]
+    branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: godot-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
-  linux:
+  static:
+    name: Recursos
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - name: Install Godot 4.7.2
+      - name: Referencias a recursos, UID y capitalización
+        run: python3 tools/ci/check_resources.py
+
+  tests:
+    name: ${{ matrix.suite }} (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [linux, windows]
+        suite: [validate, presentation, gameplay, integration]
+    runs-on: ${{ matrix.os == 'linux' && 'ubuntu-latest' || 'windows-latest' }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-godot
+      - if: matrix.os == 'linux'
+        run: scripts/dev/test.sh ${{ matrix.suite }}
+      - if: matrix.os == 'windows'
+        shell: pwsh
+        run: ./scripts/dev/test.ps1 -Suites ${{ matrix.suite }}
+
+  build:
+    name: Compilar Windows y Linux
+    needs: [static, tests]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TEMPLATES: /home/runner/.local/share/godot/export_templates/4.7.2.stable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-godot
+      - id: templates
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.TEMPLATES }}
+          key: godot-4.7.2-stable-templates-desktop-x86_64
+      - name: Descargar plantillas de exportación
+        if: steps.templates.outputs.cache-hit != 'true'
         run: |
-          curl --fail --location --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip -o /tmp/godot.zip
-          unzip -q /tmp/godot.zip -d /tmp/godot-bin
-          sudo install /tmp/godot-bin/Godot_v4.7.2-stable_linux.x86_64 /usr/local/bin/godot
-          godot --version
-      - name: Smoke tests
-        run: scripts/dev/test.sh
-  windows:
+          tpz="$RUNNER_TEMP/templates.tpz"
+          curl --fail --location --retry 3 --silent --show-error -o "$tpz" \
+            https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_export_templates.tpz
+          echo "ca4d71c4d7b81dfc15d1a98baa07534aa95b03fdda78a0075b06672e1648d2e5f40980c9adc28d23e1b92e732ee7bf3461997aa804af74ec2fcd7a93ccb84079  $tpz" | sha512sum --check -
+          mkdir -p "$TEMPLATES"
+          unzip -q -j "$tpz" templates/version.txt templates/linux_release.x86_64 templates/windows_release_x86_64.exe -d "$TEMPLATES"
+          rm "$tpz"
+      - name: Exportar
+        run: |
+          mkdir -p builds/linux builds/windows
+          "$GODOT_BIN" --headless --path . --editor --import --quit
+          "$GODOT_BIN" --headless --path . --export-release Linux builds/linux/CircuitRally.x86_64
+          "$GODOT_BIN" --headless --path . --export-release Windows builds/windows/CircuitRally.exe
+          ls -l builds/*
+          test -s builds/windows/CircuitRally.exe && test -s builds/windows/CircuitRally.pck
+      - name: Comprobar el juego Linux exportado
+        run: tools/ci/check_build.sh builds/linux/CircuitRally.x86_64
+      # Los artefactos no conservan permisos de ejecución: en Linux, chmod +x tras descargar.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CircuitRally-linux-x86_64
+          path: builds/linux
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CircuitRally-windows-x86_64
+          path: builds/windows
+          if-no-files-found: error
+          retention-days: 14
+
+  windows-build:
+    name: Comprobar el juego Windows exportado
+    needs: build
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - name: Install Godot 4.7.2
-        shell: pwsh
-        run: |
-          $zip = Join-Path $env:RUNNER_TEMP godot.zip
-          $dir = Join-Path $env:RUNNER_TEMP godot
-          Invoke-WebRequest https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_win64.exe.zip -OutFile $zip
-          Expand-Archive $zip $dir
-          $exe = Get-ChildItem $dir -Recurse -Filter '*console.exe' | Select-Object -First 1
-          if (-not $exe) { throw 'Godot console executable not found' }
-          "GODOT_BIN=$($exe.FullName)" >> $env:GITHUB_ENV
-      - name: Smoke tests
-        shell: pwsh
-        run: ./scripts/dev/test.ps1 -Godot $env:GODOT_BIN
+      - uses: actions/download-artifact@v4
+        with:
+          name: CircuitRally-windows-x86_64
+          path: builds/windows
+      - shell: bash
+        run: tools/ci/check_build.sh builds/windows/CircuitRally.exe
