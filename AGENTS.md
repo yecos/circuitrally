@@ -1,0 +1,7 @@
+# Circuit Rally — reglas compartidas
+Equipo: yecos (Linux Omarchy), niyes112 (Windows). Motor Godot 4.7.2, GDScript, Forward+.
+Antes de editar: leer README.md, docs/WORKFLOW.md, docs/ARCHITECTURE.md y los documentos de la mecánica afectada. Ejecutar git status y git fetch origin. Consultar issues y PR abiertos; asignarse una tarea antes de modificar archivos. No cambiar de rama si hay trabajo local sin guardar.
+Trabajar en una rama feat/<usuario>/<tarea>, fix/<usuario>/<tarea>, art/<usuario>/<tarea> o docs/<usuario>/<tarea> basada en origin/main. Nunca trabajar directamente en main ni hacer force push. Evitar editar simultáneamente las mismas escenas o sistemas; coordinar mediante issues.
+Mantener archivos .uid, .import, .tscn, .tres y rutas con capitalización exacta. No subir .godot, builds, secretos ni recursos sin licencia. No modificar sistemas fuera de la tarea. Usar GDScript tipado cuando sea apropiado. No introducir dependencias de pago sin permiso.
+Antes de publicar: importar en Godot, ejecutar pruebas relevantes, revisar git diff, documentar cambios y limitaciones. Abrir PR vinculando issue; solicitar revisión del otro desarrollador. No fusionar sin aprobación humana. No afirmar que una prueba pasó sin evidencia. No almacenar contexto crítico solo en un chat.
+Rutinas: INICIAR = revisar estado y tareas; DESARROLLAR = rama y cambios acotados; REVISAR = pruebas y diff; FINALIZAR = commit, push de rama, PR y actualización de issue.
