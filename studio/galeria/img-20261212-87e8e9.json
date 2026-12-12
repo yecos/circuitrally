@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "titulo": "Gameplay conceptual — Mediterráneo",
+  "descripcion": "Carretera costera, pueblo y luz de atardecer.",
+  "fecha": "2026-12-11",
+  "autor": "Mateo Yepes",
+  "herramienta": "ChatGPT / generación de imágenes",
+  "archivo": "studio/galeria/media/2026/05-gameplay-mediterraneo-ab666720.png",
+  "tipo": "concepto",
+  "categoria": "Jugabilidad",
+  "etiquetas": [
+    "gameplay",
+    "mediterraneo",
+    "hud"
+  ],
+  "proyecto": "CircuitRally",
+  "estado": "Concepto",
+  "observaciones": "Concepto visual generado con IA, no captura del juego.",
+  "procedencia": "Concepto original generado para CircuitRally",
+  "licencia": "Derechos sobre el resultado según https://openai.com/policies/terms-of-use/; sujeto a derechos de terceros; referencia de diseño.",
+  "id": "img-20261212-87e8e9"
+}
