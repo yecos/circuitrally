@@ -39,9 +39,19 @@ Las carpetas previstas `gameplay/physics/`, `damage/`, `progression/`, `multipla
 - **El presentador es hijo del vehículo.** Sigue su posición sin copiarla. Sin presentador, el coche funciona igual: así corren las pruebas de jugabilidad.
 - **Un solo cálculo para las barreras.** `TrackSpline` decide dónde van; `TrackBarriers3D` y `TrackVisuals3D` construyen cada uno su parte. No pueden quedar desalineadas.
 - **La repetición pide, no mueve.** `ReplayManager3D` emite señales y el coche aplica la posición con `set_replay_pose()`.
-- **Escenas.** El juego es `scenes/main.tscn`. Las escenas de trabajo de cada departamento están en `scenes/development/`.
+- **Escenas.** El juego es `scenes/main.tscn`. Las de trabajo de cada departamento usan los mismos sistemas, sin copias.
+
+## Escenas de desarrollo
+
+**Art Studio** (`rally art-studio`) funciona sin carrera ni física. El vehículo recibe un `VehicleState` simulado con los controles del panel: RPM, velocidad, dirección, derrape, impactos. Permite elegir escenario, librea, hora y lluvia, ver muestras de materiales, escuchar el sonido y medir el rendimiento durante 5 s. Botón derecho para orbitar y rueda para acercar.
+
+**Gameplay Lab** (`rally gameplay-lab`) usa el vehículo, las barreras y los rivales reales con luz sencilla. Permite conducir, lanzar choques repetibles, añadir rivales, ver la telemetría y ajustar parámetros. «Medir» compara la configuración actual con la de producción mediante `VehicleBenchmark`. Los ajustes no se guardan: «Copiar cambios» los lleva al portapapeles.
+
+El juego no simula la suspensión: el movimiento de las ruedas es solo visual. Gameplay Lab podrá medirla cuando GAME-03 la incorpore.
 
 ## Deuda conocida
+
+- En el circuito corto, que el juego principal no usa, el terreno supera la calzada hasta 0,44 m. Las escenas de desarrollo bajan el terreno para verla. Corresponde a ART-03.
 
 - `arcade_car.gd` (unas 1200 líneas) reúne dinámica, transmisión, colisiones, daños y piloto automático. Dividirlo corresponde a GAME-03, GAME-04 y GAME-07, junto con sus cambios.
 - `trackside_builder.gd` (unas 870 líneas) se puede dividir por zonas en ART-03.

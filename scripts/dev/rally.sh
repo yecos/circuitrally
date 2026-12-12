@@ -16,7 +16,7 @@ Uso: rally COMANDO
   desarrollar ISSUE RAMA [--worktree]
                                    Comprueba la tarea y crea la rama (o un worktree) desde origin/main
   revisar                          Propiedad, recursos, arquitectura y pruebas del departamento
-  finalizar ISSUE CUERPO.md        Publica la rama y abre el PR con revisión del otro desarrollador
+  finalizar ISSUE CUERPO.md        Publica la rama y abre el PR (avisa al otro desarrollador)
   estado                           Avance de ambos departamentos
   integrar PR [PR...]              Fusiona los PR en una copia temporal y ejecuta todas las pruebas
   art-studio | gameplay-lab        Abre la escena de desarrollo
@@ -124,7 +124,7 @@ finalizar() {
       --title "$(gh issue view "$issue" -R $REPO --json title --jq .title)"
   fi
   set_status "$issue" "Review"
-  echo "Falta la revisión de $other. No fusiones tu propio PR sin ella."
+  echo "Fusiónalo cuando la CI pase. Si toca archivos de $other, espera antes su revisión."
 }
 
 estado() {
@@ -148,10 +148,11 @@ integrar() {
   trap "git worktree remove --force '$copy'" EXIT
   for pr in "$@"; do
     [[ "$pr" =~ ^[0-9]+$ ]] || die "número de PR no válido: $pr"
-    git fetch --quiet origin "pull/$pr/head"
+    # Se descarga desde la copia: cada worktree tiene su propio FETCH_HEAD.
+    git -C "$copy" fetch --quiet origin "pull/$pr/head" || die "no se pudo descargar el PR #$pr"
     if ! git -C "$copy" merge --quiet --no-edit FETCH_HEAD; then
       git -C "$copy" diff --name-only --diff-filter=U
-      die "el PR #$pr tiene conflictos con la integración"
+      die "el PR #$pr no se puede combinar con la integración"
     fi
     echo "Integrado #$pr"
   done

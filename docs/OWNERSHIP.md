@@ -9,9 +9,9 @@ La fuente de verdad es `.github/CODEOWNERS`. Este documento explica cómo se apl
 | **Ambos** | Todo lo demás: `core/`, `scenes/main.tscn`, `project.godot`, `tests/integration/`, `tools/`, `.github/`, documentación |
 
 ## Qué hace cada mecanismo
-- **CODEOWNERS** solicita la revisión del responsable. No impide editar archivos.
+- **CODEOWNERS** avisa al responsable para que revise si quiere. No impide editar archivos ni fusionar.
 - **Cambios entre departamentos** (`.github/workflows/ownership.yml`) falla si un PR modifica archivos del otro departamento sin coordinación. Mover un archivo ajeno también cuenta.
-- **Protección de `main`**: exige un PR con una aprobación. No se exige la aprobación de CODEOWNERS ni que esta comprobación pase, para que dos personas no queden bloqueadas entre sí.
+- **Protección de `main`**: exige un PR y que pasen los trabajos de *Godot validation* (pruebas en Linux y Windows, compilación, juego exportado, recursos y arquitectura). No exige aprobaciones, para que nadie quede bloqueado esperando al otro. *Cambios entre departamentos* no es obligatoria: si falla, se espera la revisión del responsable antes de fusionar.
 
 ## Cambios entre departamentos
 1. Abre un issue de integración con el archivo, el motivo y el comportamiento esperado.
