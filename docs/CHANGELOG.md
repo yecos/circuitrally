@@ -2,6 +2,7 @@
 
 ## v7.3 — en desarrollo
 ### Corregido
+- Los coches flotaban unos 0,41 m sobre la pista. El origen del coche es su base (la caja de colisión va de 0 a 0,72 m y los modelos tienen las ruedas a la altura 0), pero `ride_height` lo colocaba 0,48 m sobre el asfalto. Ahora `ride_height` vale 0,07 m (antes 0,48): el fondo de los neumáticos GT queda entre 0 y 5 mm del asfalto y el centro de las ruedas a 0,31-0,32 m, igual que `wheel_radius`. La caja de colisión baja lo mismo; las pruebas de colisiones y barreras siguen pasando.
 - El coche avanzaba a tirones en monitores de más de 60 Hz: la física va a 60 Hz y la cámara lo seguía en cada fotograma. Se activa la interpolación de física, la cámara sigue la posición interpolada y el coche la reinicia al teletransportarse y durante la repetición. La simulación no cambia (huella `sim` idéntica).
 - Cada reconstrucción de la pista dejaba en memoria los árboles rechazados por falta de espacio. Era la causa de los fallos de CI al cerrar Godot.
 - Editar la pista de noche ya no devuelve los focos a su intensidad inicial.

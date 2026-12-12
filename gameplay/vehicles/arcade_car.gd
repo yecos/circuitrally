@@ -15,7 +15,10 @@ extends CharacterBody3D
 @export var steering_rate: float = 2.35
 @export var offroad_drag: float = 18.0
 @export var turbo_force: float = 16.0
-@export var ride_height: float = 0.48
+## Altura del origen del coche sobre el asfalto. El origen es la base del coche: la caja de
+## colisión y los modelos tienen las ruedas a la altura 0, así que solo hace falta el hueco
+## hasta el fondo del neumático (los GT bajan 0,065-0,071 m por debajo del origen).
+@export var ride_height: float = 0.07
 
 # ---------------------------------------------------------------------------
 # Chassis / tire model
