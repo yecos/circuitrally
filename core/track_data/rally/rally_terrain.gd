@@ -393,8 +393,13 @@ func _platform_distance(pf: Dictionary, x: float, z: float) -> float:
 func height_at(x: float, z: float) -> float:
 	return _resolve(x, z).height
 
-## {height, natural, on_platform, conflict}. conflict: los taludes de dos tramos no
-## caben en el espacio disponible; ahí hacen falta muros (RALLY-04).
+## {height, natural, on_platform, road, edge_out, edge_height, conflict}.
+## road: el punto está sobre la plataforma de una calzada (no de un edificio).
+## edge_out: distancia horizontal fuera del borde de calzada más cercano (0 dentro,
+## INF si no hay calzada cerca); edge_height: altura de ese borde. Sirven a las
+## mallas para cubrir la unión entre calzada y terreno.
+## conflict: los taludes de dos tramos no caben en el espacio disponible; ahí
+## hacen falta muros (RALLY-04).
 func sample(x: float, z: float) -> Dictionary:
 	return _resolve(x, z)
 
@@ -481,14 +486,17 @@ func _resolve(x: float, z: float) -> Dictionary:
 			hi = s_hi
 			hi_out = outside
 	if platform_d < INF:
-		return {"height": road_height(x, z, platform_r), "natural": natural, "on_platform": true, "conflict": false}
+		var road_h := road_height(x, z, platform_r)
+		return {"height": road_h, "natural": natural, "on_platform": true, "road": true,
+			"edge_out": 0.0, "edge_height": road_h, "conflict": false}
 	for pf in platforms:
 		var pd := _platform_distance(pf, x, z)
 		if pd > 80.0:
 			continue
 		var ph := float(pf.height)
 		if pd <= 0.0:
-			return {"height": ph, "natural": natural, "on_platform": true, "conflict": false}
+			return {"height": ph, "natural": natural, "on_platform": true, "road": false,
+				"edge_out": near_out, "edge_height": near_edge_h, "conflict": false}
 		var relax := smoothstep(48.0, 80.0, pd) * 4000.0
 		if ph - pd * fill - relax > lo:
 			lo = ph - pd * fill - relax
@@ -504,7 +512,8 @@ func _resolve(x: float, z: float) -> Dictionary:
 	if near_out < EDGE_BLEND:
 		# La calzada prolongada hasta este punto: la misma superficie que pisa el coche.
 		h = lerpf(road_height(x, z, near_edge_h), h, smoothstep(0.0, EDGE_BLEND, near_out))
-	return {"height": h, "natural": natural, "on_platform": false, "conflict": conflict,
+	return {"height": h, "natural": natural, "on_platform": false, "road": false,
+		"edge_out": near_out, "edge_height": near_edge_h, "conflict": conflict,
 		"lo": lo, "hi": hi, "lo_out": lo_out, "hi_out": hi_out}
 
 ## Altura de la calzada con peralte, la misma que pisa el coche. near_y elige el
