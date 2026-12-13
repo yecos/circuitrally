@@ -19,6 +19,8 @@ var full_art := false
 var smoke := false
 var smoke_time := 0.0
 var smoke_start := Vector3.ZERO
+var safety_counts := {}
+var fallback_safety_meshes := {}
 
 func _ready() -> void:
 	InputActions.register_defaults()
@@ -86,11 +88,13 @@ func _stream(d: float) -> void:
 		if not built.has(s):
 			var node := world.build_segment(s)
 			_decorate(node, s)
+			_decorate_safety(node, s)
 			built[s] = true
 	for s: int in built.keys():
 		if s < index-1 or s > index+2:
 			world.free_segment(s)
 			built.erase(s)
+			safety_counts.erase(s)
 
 func _load_art_catalogs() -> void:
 	for family: String in ["architecture","vegetation","natural","infrastructure"]:
@@ -166,7 +170,7 @@ func _process(delta: float) -> void:
 			update_lods()
 	if not smoke:
 		var sector := route.data.sector_at(distance)
-		label.text = "VALLE ANDINO | %s | %.2f / %.2f km | %.0f km/h\nCámara %s • %s | WASD / flechas • ESP freno • SHIFT turbo\nC: cámara A/B   P: piloto auto   F1–F6: sector   R: recuperar   ESC: salir\nArte: %s | sin barreras ni cronometraje oficial" % [sector.name,distance/1000.0,route.stage_length()/1000.0,player.speed_kmh,"B centrada" if centered else "A actual","AUTO" if player.autopilot_enabled else "MANUAL","24 modelos originales" if full_art else "paquete no instalado"]
+		label.text = "VALLE ANDINO | %s | %.2f / %.2f km | %.0f km/h\nCámara %s • %s | WASD / flechas • ESP freno • SHIFT turbo\nC: cámara A/B   P: piloto auto   F1–F6: sector   R: recuperar   ESC: salir\nArte: %s | protecciones por sector | sin cronometraje oficial" % [sector.name,distance/1000.0,route.stage_length()/1000.0,player.speed_kmh,"B centrada" if centered else "A actual","AUTO" if player.autopilot_enabled else "MANUAL","24 modelos originales" if full_art else "paquete no instalado"]
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
@@ -194,9 +198,18 @@ func _smoke() -> void:
 		await get_tree().physics_frame
 		assert(absf(route.distance_at(player.global_position,d)-d)<2.0)
 		assert(built.has(_segment_at(d)))
-		print("VALLE_SECTOR_OK ",i+1," ",d)
+		assert(safety_counts.has(_segment_at(d)))
+		print("VALLE_SECTOR_OK ",i+1," ",d," safety=",safety_counts[_segment_at(d)])
 	_spawn(route.stage_length()-5.0)
 	assert(built.has(world.segment_count()-1))
+	# Verify actual registered barrier geometry on a protected segment.
+	_spawn(10310.0)
+	await get_tree().physics_frame
+	var safety_total := 0
+	for segment: int in built:
+		safety_total += int(safety_counts[segment].colliders)
+	assert(safety_total > 0)
+	print("VALLE_SAFETY_OK colliders=", safety_total)
 	_spawn(5.0)
 	centered = false
 	_apply_camera()
@@ -357,3 +370,165 @@ func update_lods() -> void:
 				if mesh!=null:
 					mi.multimesh.mesh = mesh
 					mi.set_meta("lod",lod)
+
+# Experimental scene integration: the route flags determine protection on each side.
+# Existing bridge parapets and tunnel walls retain their geometry; only add collision.
+# World segments own these nodes, so their meshes and collision shapes stream together.
+func _safety_edge(f: Dictionary, side: float, extra: float) -> Vector3:
+	var right: Vector3 = f.right
+	var flat := Vector3(right.x, 0.0, right.z).normalized()
+	var offset := float(f.width)*0.5 + RallyRoute.SHOULDER + extra
+	var p: Vector3 = f.point
+	p += flat * side * offset
+	p.y += right.y / maxf(0.001, Vector2(right.x,right.z).length()) * side * offset
+	return p
+
+func _safety_kind(f: Dictionary, side: float) -> String:
+	var flags := int(f.flags)
+	if flags & RallyRouteData.FLAG_BRIDGE:
+		return "bridge"
+	if flags & RallyRouteData.FLAG_TUNNEL:
+		return "tunnel"
+	var wall := RallyRouteData.FLAG_WALL_LEFT if side < 0 else RallyRouteData.FLAG_WALL_RIGHT
+	var guard := RallyRouteData.FLAG_GUARD_LEFT if side < 0 else RallyRouteData.FLAG_GUARD_RIGHT
+	var cliff := RallyRouteData.FLAG_CLIFF_LEFT if side < 0 else RallyRouteData.FLAG_CLIFF_RIGHT
+	if flags & (guard | cliff):
+		return "guardrail_4m"
+	if flags & wall:
+		return "stone_wall_4m"
+	return ""
+
+func _safety_box(body: StaticBody3D, center: Vector3, tangent: Vector3, length: float, width: float, height: float) -> void:
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(width,height,length+0.12)
+	var node := CollisionShape3D.new()
+	node.shape = shape
+	var lateral := tangent.cross(Vector3.UP).normalized()
+	var up := lateral.cross(tangent).normalized()
+	node.transform = Transform3D(Basis(lateral,up,-tangent).orthonormalized(),center+up*height*0.5)
+	body.add_child(node)
+
+func _safety_visual(groups: Dictionary, asset: String, tr: Transform3D, d: float) -> void:
+	var key := "%s:%d" % [asset,int(d/40.0)]
+	if not groups.has(key):
+		groups[key] = []
+	groups[key].append(tr)
+
+func _safety_mesh(asset: String) -> Mesh:
+	if full_art:
+		return mesh_for(asset,2)
+	if fallback_safety_meshes.has(asset):
+		return fallback_safety_meshes[asset]
+	# Fallback only for solid protections, so the collider is never invisible.
+	var m := BoxMesh.new()
+	m.size = Vector3(4.0,1.25,0.42) if asset=="guardrail_4m" else Vector3(4.0,2.0,0.75)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color("#aeb9bb") if asset=="guardrail_4m" else Color("#827d70")
+	mat.roughness = 0.8
+	m.material = mat
+	fallback_safety_meshes[asset] = m
+	return m
+
+func _decorate_safety(parent: Node3D, idx: int) -> void:
+	var seg: Dictionary = route.data.segments[idx]
+	var body := StaticBody3D.new()
+	body.name = "RouteProtection"
+	parent.add_child(body)
+	var groups := {}
+	var d := float(seg.start)
+	var total := 0
+	while d < float(seg.end)-0.01:
+		var end := minf(d+4.0,float(seg.end))
+		var mid := (d+end)*0.5
+		var f := route.data.sample_at(mid)
+		var fa := route.data.sample_at(d)
+		var fb := route.data.sample_at(end)
+		for side: float in [-1.0,1.0]:
+			var kind := _safety_kind(f,side)
+			if kind.is_empty():
+				continue
+			var extra := -0.15 if kind=="bridge" else (0.40 if kind=="tunnel" else 0.90)
+			var offset := float(f.width)*0.5+RallyRoute.SHOULDER+extra
+			if kind!="bridge" and kind!="tunnel" and route.barrier_conflicts(f,side,offset,mid):
+				continue
+			var a := _safety_edge(fa,side,extra)
+			var b := _safety_edge(fb,side,extra)
+			var tangent := (b-a).normalized()
+			var center := (a+b)*0.5
+			var length := a.distance_to(b)
+			if length<0.05 or absf(tangent.y)>0.8:
+				continue
+			var width := 0.30 if kind=="bridge" else (0.45 if kind=="tunnel" else (0.50 if kind=="guardrail_4m" else 0.85))
+			var height := 0.95 if kind=="bridge" else (4.6 if kind=="tunnel" else (1.25 if kind=="guardrail_4m" else 2.0))
+			if kind=="guardrail_4m" or kind=="stone_wall_4m":
+				var z := tangent.cross(Vector3.UP).normalized()
+				var up := z.cross(tangent).normalized()
+				var visual_center := center
+				if not full_art:
+					visual_center += up*height*0.5
+				var basis := Basis(tangent,up,z).orthonormalized().scaled_local(Vector3(length/4.0,1.0,1.0))
+				_safety_visual(groups,kind,Transform3D(basis,visual_center),mid)
+			_safety_box(body,center,tangent,length,width,height)
+			total += 1
+		d = end
+	# Rural accessories are visual only, and avoid road protection and tunnel/bridge sections.
+	if full_art:
+		var first := ceilf(float(seg.start)/4.0)*4.0
+		d = first
+		while d < float(seg.end):
+			var f := route.data.sample_at(d)
+			var sector := int(f.sector)
+			var right: Vector3 = f.right
+			var flat_right := Vector3(right.x,0,right.z).normalized()
+			var forward: Vector3 = f.forward
+			var flat_forward := Vector3(forward.x,0,forward.z).normalized()
+			for side: float in [-1.0,1.0]:
+				if not _safety_kind(f,side).is_empty():
+					continue
+				var asset := ""
+				var extra := 3.0
+				if (sector==2 or sector==6) and int(d/4.0)%24<10:
+					asset = "rural_fence_4m"
+					extra = 2.0
+				if side==1.0 and (sector==1 or sector==2) and int(d/4.0)%16==0:
+					asset = "utility_pole"
+					extra = 3.8
+				if side==1.0 and int(d/4.0)%12==0 and absf(float(route.data.sample_at(d+24.0).curvature))>0.018:
+					asset = "curve_warning"
+					extra = 1.8
+				if asset.is_empty():
+					continue
+				var pos := _safety_edge(f,side,extra)
+				if route.barrier_conflicts(f,side,float(f.width)*0.5+RallyRoute.SHOULDER+extra,d):
+					continue
+				pos.y = route.terrain_height(pos)
+				var basis := Basis(flat_forward,Vector3.UP,flat_forward.cross(Vector3.UP)).orthonormalized() if asset=="rural_fence_4m" else Basis(flat_right,Vector3.UP,-flat_forward).orthonormalized()
+				_safety_visual(groups,asset,Transform3D(basis,pos),d)
+			d += 4.0
+	var instances := 0
+	for key: String in groups:
+		var asset := key.split(":")[0]
+		var mesh := _safety_mesh(asset)
+		if mesh==null:
+			push_error("Missing safety mesh "+asset)
+			continue
+		var transforms: Array = groups[key]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mesh
+		mm.instance_count = transforms.size()
+		var center := Vector3.ZERO
+		for i in range(transforms.size()):
+			mm.set_instance_transform(i,transforms[i])
+			center += (transforms[i] as Transform3D).origin
+		var mi := MultiMeshInstance3D.new()
+		mi.name = "Safety_"+key.replace(":","_")
+		mi.multimesh = mm
+		if full_art:
+			mi.set_meta("asset",asset)
+			mi.set_meta("lod",2)
+			mi.set_meta("center",center/float(transforms.size()))
+		parent.add_child(mi)
+		instances += transforms.size()
+	safety_counts[idx] = {"colliders":total,"instances":instances}
+	print("VALLE_PROTECTION ",idx," colliders=",total," models=",instances)
