@@ -558,6 +558,8 @@ func decorate(parent: Node3D,idx: int) -> void:
 		if mesh==null:
 			continue
 		var transforms: Array = groups[key]
+		if parts[0] in ["town_shop_ochre","town_house_teal"]:
+			TOWN_ART.awnings(parent,transforms,catalogs[parts[0]].dimensions_m_xyz,parts[0]=="town_shop_ochre")
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = mesh

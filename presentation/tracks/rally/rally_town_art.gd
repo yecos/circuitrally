@@ -1,4 +1,5 @@
 extends RefCounted
+const WIND = preload("res://presentation/tracks/rally/valle_wind.gd")
 ## Authored village precincts on the existing terrain platforms. Visual only.
 const STONE := Color("#a5947c")
 const PLASTER := Color("#e1d1b4")
@@ -97,14 +98,11 @@ static func _foliage(flowering: bool) -> Mesh:
 				c=Color("#99498f").lerp(Color("#d384bf"),random.randf())
 			for vert: Vector3 in [q-along,q-across,q+along,q-along,q+along,q+across]:
 				st.set_color(c)
+				st.set_uv(Vector2(1.0,0.0))
 				st.add_vertex(vert)
 	st.generate_normals()
 	var mesh:=st.commit()
-	var mat:=StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo=true
-	mat.cull_mode=BaseMaterial3D.CULL_DISABLED
-	mat.roughness=0.86
-	mesh.surface_set_material(0,mat)
+	mesh.surface_set_material(0,WIND.material(0.13,135.0))
 	leaf_meshes[key]=mesh
 	return mesh
 
@@ -191,13 +189,15 @@ func _build(parent: Node3D,index: int,asset_loader: Callable) -> Dictionary:
 	var start:=float(seg.start)
 	var end:=float(seg.end)
 	var count:=0
+	var paving := _paving()
+	var walk := RallyMeshBatch3D.new()
 	var trees:=0
 	var node:=Node3D.new()
 	node.name="TownArt"
 	parent.add_child(node)
 	# Paved sidewalks follow the existing verge, with each section matching terrain height.
 	var d:=maxf(3.0,ceilf(start/3.0)*3.0)
-	while d<minf(end,1200.0)-2.0:
+	while d<minf(end,1200.0):
 		var f:=route.data.sample_at(d)
 		if int(f.flags)&RallyRouteData.FLAG_URBAN and absf(d-22.0)>3.0:
 			var b:=_basis(f)
@@ -207,8 +207,7 @@ func _build(parent: Node3D,index: int,asset_loader: Callable) -> Dictionary:
 				if _clear(p,1.05):
 					var slope:=absf(route.terrain_height(p+b.z*1.4)-route.terrain_height(p-b.z*1.4))
 					if slope<0.65:
-						_box(p-Vector3.UP*0.23,Vector3(1.9,0.86,2.98),STONE,b,"pavers")
-						_box(p-b.x*side*0.93-Vector3.UP*0.14,Vector3(0.16,0.95,2.98),STONE,b,"pavers")
+						_sidewalk(walk,paving,d,side,b.x*side)
 						count+=1
 					if int(d)%21==0:
 						var q:=_ground(p+b.x*side*1.8)
@@ -223,6 +222,11 @@ func _build(parent: Node3D,index: int,asset_loader: Callable) -> Dictionary:
 						if _canopy(q,b,asset_loader,node,int(d)%72==0):
 							trees+=1
 		d+=3.0
+	if not walk.is_empty():
+		var pavement := MeshInstance3D.new()
+		pavement.name = "Sidewalk"
+		pavement.mesh = walk.commit()
+		node.add_child(pavement)
 	if start < 500.0:
 		_festival(node, start, end)
 	var precincts:=0
@@ -270,28 +274,7 @@ func _build(parent: Node3D,index: int,asset_loader: Callable) -> Dictionary:
 			water_mat.shader=water_shader
 			mesh.material=water_mat
 		elif parts[0]=="pavers":
-			var shader:=Shader.new()
-			shader.code="""shader_type spatial;
-			uniform vec4 stone : source_color;
-			varying vec3 wp;
-			void vertex(){wp=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;}
-			float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-			void fragment(){
-				vec3 normal_world=abs((INV_VIEW_MATRIX*vec4(NORMAL,0.0)).xyz);
-				vec2 g=(normal_world.y>0.5?wp.xz:vec2(normal_world.x>normal_world.z?wp.z:wp.x,wp.y))/vec2(0.32,0.22);
-				g.x+=mod(floor(g.y),2.0)*0.5;
-				vec2 f=fract(g);
-				float edge=min(min(f.x,1.0-f.x),min(f.y,1.0-f.y));
-				float joint=1.0-smoothstep(0.025,0.065,edge);
-				joint*=1.0-smoothstep(0.2,0.6,max(fwidth(g.x),fwidth(g.y)));
-				float tone=0.72+0.30*h(floor(g));
-				ALBEDO=mix(stone.rgb*tone,vec3(0.18,0.14,0.10),joint*0.7);
-				ROUGHNESS=0.92;
-			}"""
-			var pavement:=ShaderMaterial.new()
-			pavement.shader=shader
-			pavement.set_shader_parameter("stone",Color("#9b8d78"))
-			mesh.material=pavement
+			mesh.material=paving
 		else:
 			mesh.material=mat
 		var ts: Array=groups[key]
@@ -337,6 +320,7 @@ func _festival(parent: Node3D, start: float, end: float) -> void:
 			var tip := (last+pt)*0.5 - Vector3.UP*0.52 + b.z*(0.10+0.09*sin(j*1.7))
 			fabric.set_color(colors[(j+rows)%4])
 			for v: Vector3 in [last+delta*0.06,pt-delta*0.06,tip]:
+				fabric.set_uv(Vector2(1.0 if v==tip else 0.0,0.0))
 				fabric.add_vertex(v)
 			last = pt
 		rows += 1
@@ -346,11 +330,87 @@ func _festival(parent: Node3D, start: float, end: float) -> void:
 	var flags := MeshInstance3D.new()
 	flags.name = "FestivalPennants"
 	flags.mesh = fabric.commit()
-	var mat := StandardMaterial3D.new()
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.vertex_color_use_as_albedo = true
-	mat.backlight_enabled = true
-	mat.backlight = Color(0.32,0.28,0.22)
-	flags.material_override = mat
+	flags.material_override = WIND.material(0.29,140.0,true)
+	flags.extra_cull_margin = 0.38
 	flags.visibility_range_end = 240.0
 	parent.add_child(flags)
+
+## Batch the striped canvas and scalloped hems by the same 40 m block as the houses.
+static func awnings(parent: Node3D, transforms: Array, dims: Array, shop: bool) -> void:
+	var palette := [Color("#af3b27"),Color("#15776f"),Color("#d48624"),Color("#305675")]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var count := 0
+	for tr: Transform3D in transforms:
+		var seed_id := absi(hash(tr.origin))
+		if not shop and seed_id%3 != 0:
+			continue
+		var color: Color = palette[(seed_id/3)%palette.size()]
+		var width := float(dims[0])*(0.68 if shop else 0.49)
+		var depth := float(dims[2])*0.5
+		var front := depth+1.06
+		for i in range(11):
+			var x := width*(float(i)/11.0-0.5)
+			var w := width/11.0
+			var a := Vector3(x,2.95,-depth+0.62)
+			var b := Vector3(x,2.53,-front)
+			var dx := Vector3.RIGHT*w
+			var down := Vector3.DOWN*0.16
+			var tip := b+dx*0.5+down*1.55
+			st.set_color(color if i%2==0 else Color("#f9e6ba"))
+			for v: Vector3 in [a,b,b+dx,a,b+dx,a+dx,b,b+down,b+dx,b+dx,b+down,b+dx+down,b+down,tip,b+dx+down]:
+				st.set_uv(Vector2(clampf((2.53-v.y)*1.4,0.0,0.38),0.0))
+				st.add_vertex(tr*v)
+		count += 1
+	if count==0:
+		return
+	st.generate_normals()
+	var awning := MeshInstance3D.new()
+	awning.name = "TownCanvas"
+	awning.mesh = st.commit()
+	awning.material_override = WIND.material(0.075,100.0,true)
+	awning.visibility_range_end = 145.0
+	awning.visibility_range_end_margin = 12.0
+	parent.add_child(awning)
+
+
+static func _paving() -> ShaderMaterial:
+	var shader:=Shader.new()
+	shader.code="""shader_type spatial;
+	uniform vec4 stone : source_color;
+	varying vec3 wp;
+	void vertex(){wp=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;}
+	float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+	void fragment(){
+		vec3 normal_world=abs((INV_VIEW_MATRIX*vec4(NORMAL,0.0)).xyz);
+		vec2 g=(normal_world.y>0.5?wp.xz:vec2(normal_world.x>normal_world.z?wp.z:wp.x,wp.y))/vec2(0.32,0.22);
+		g.x+=mod(floor(g.y),2.0)*0.5;
+		vec2 f=fract(g);
+		float edge=min(min(f.x,1.0-f.x),min(f.y,1.0-f.y));
+		float joint=1.0-smoothstep(0.025,0.065,edge);
+		joint*=1.0-smoothstep(0.2,0.6,max(fwidth(g.x),fwidth(g.y)));
+		float tone=0.72+0.30*h(floor(g));
+		ALBEDO=mix(stone.rgb*tone,vec3(0.18,0.14,0.10),joint*0.7);
+		ROUGHNESS=0.92;
+	}"""
+	var pavement:=ShaderMaterial.new()
+	pavement.shader=shader
+	pavement.set_shader_parameter("stone",Color("#9b8d78"))
+	return pavement
+
+# Both adjacent pieces use identical end sections, including on the outside of a bend.
+func _walk_section(at: float, side: float) -> PackedVector3Array:
+	var frame := route.data.sample_at(at)
+	var outward := _basis(frame).x*side
+	var edge: Vector3 = frame.point + outward*(float(frame.width)*0.5 + RallyRoute.SHOULDER)
+	var inner := _ground(edge + outward*0.49) + Vector3.UP*0.19
+	var outer := _ground(edge + outward*2.48) + Vector3.UP*0.14
+	return PackedVector3Array([inner-Vector3.UP*0.72,inner,inner+outward*0.17,
+		inner+outward*0.17-Vector3.UP*0.045,outer,outer-Vector3.UP*0.72])
+
+func _sidewalk(batch: RallyMeshBatch3D, mat: Material, at: float, side: float, outward: Vector3) -> void:
+	var a := _walk_section(at-1.5,side)
+	var b := _walk_section(at+1.5,side)
+	var normals := [-outward,Vector3.UP,outward,Vector3.UP,outward]
+	for i in range(5):
+		batch.flat_quad("walk",mat,a[i],a[i+1],b[i+1],b[i],normals[i])

@@ -1,4 +1,5 @@
 extends RefCounted
+const WIND = preload("res://presentation/tracks/rally/valle_wind.gd")
 ## Lightweight, original vertex-coloured botanical clumps along road edges.
 ## No textures, collisions or changes to the terrain contract.
 static var meshes := {}
@@ -23,16 +24,11 @@ static func _mesh(paramo: bool) -> Mesh:
 			# Dark roots and sunlit tips, with vertex colours.
 			var t := clampf(p.y / tip.y, 0.0, 1.0)
 			st.set_color(c.darkened(0.35 * (1.0 - t)).lerp(Color("#c9b965"), 0.14*t*t))
+			st.set_uv(Vector2(t*t,0.0))
 			st.add_vertex(p)
 	st.generate_normals()
 	var mesh := st.commit()
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo=true
-	mat.cull_mode=BaseMaterial3D.CULL_DISABLED
-	mat.roughness=1.0
-	mat.backlight_enabled=true
-	mat.backlight=Color(0.06,0.08,0.035)
-	mesh.surface_set_material(0,mat)
+	mesh.surface_set_material(0,WIND.material(0.105,65.0))
 	meshes[key]=mesh
 	return mesh
 

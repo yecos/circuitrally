@@ -183,7 +183,7 @@ void fragment() {
 	vec3 base = mix(grass, earth.rgb * (0.48 + stone * 0.78), to_earth);
 	base = mix(base, cliff, to_rock);
 	// Warm ridges and cool hollows under broad cloud shadows.
-	float cloud = smoothstep(0.27,0.70,noise2(p*0.0021+4.1));
+	float cloud = smoothstep(0.27,0.70,noise2(p*0.0021+4.1-vec2(0.0082,0.0057)*TIME));
 	base *= mix(vec3(0.66,0.76,0.86),vec3(1.04,1.02,0.96),cloud);
 	ALBEDO = base * mix(1.0, 0.7, wetness);
 	ROUGHNESS = mix(mix(0.92, 0.72+stone*0.21, to_rock), 0.45, wetness);

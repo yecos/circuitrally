@@ -1,4 +1,5 @@
 extends RefCounted
+const WIND = preload("res://presentation/tracks/rally/valle_wind.gd")
 ## Original botanical meshes. Shared per species and LOD, no external texture or license.
 ## Foliage is geometry rather than spherical masses; trunks and branches have separate surfaces.
 const SPECIES := ["andean_canopy","andean_cloud_canopy"]
@@ -32,6 +33,7 @@ static func _leaf(st: SurfaceTool,p: Vector3,rng: RandomNumberGenerator,size: fl
 	var raised:=p+Vector3.UP*size*0.12
 	for v: Vector3 in [p-tip,p-side,raised,p-side,p+tip,raised,p+tip,p+side,raised,p+side,p-tip,raised]:
 		st.set_color(c)
+		st.set_uv(Vector2(0.82 if v==raised else 1.0,0.0))
 		st.add_vertex(v)
 
 static func tree(asset: String,lod: int) -> Mesh:
@@ -85,17 +87,11 @@ static func tree(asset: String,lod: int) -> Mesh:
 			var p:=Vector3(cluster.x,cluster.y,cluster.z)+v*Vector3(1.2,0.72,1.2)*cluster.w
 			var dark:=Color("#244723") if cloud else Color("#304f22")
 			var light:=Color("#779048") if cloud else Color("#8a9e45")
-			var color:=dark.lerp(light,rng.randf_range(0.12,0.95))
+			var color:=dark.lerp(light,clampf(0.47+0.34*v.y+rng.randf_range(-0.21,0.21),0.05,0.98))
 			_leaf(st,p,rng,size*rng.randf_range(0.75,1.25),color)
 	st.generate_normals()
 	st.commit(mesh)
-	var leaf_mat:=StandardMaterial3D.new()
-	leaf_mat.vertex_color_use_as_albedo=true
-	leaf_mat.cull_mode=BaseMaterial3D.CULL_DISABLED
-	leaf_mat.roughness=0.83
-	leaf_mat.backlight_enabled=true
-	leaf_mat.backlight=Color(0.04,0.07,0.025)
-	mesh.surface_set_material(1,leaf_mat)
+	mesh.surface_set_material(1,WIND.material(0.15,145.0))
 	cache[key]=mesh
 	return mesh
 

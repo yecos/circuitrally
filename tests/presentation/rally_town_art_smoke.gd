@@ -18,6 +18,16 @@ func run() -> void:
 			var flags := parent.get_node("TownArt/FestivalPennants") as MeshInstance3D
 			assert(flags.mesh.get_faces().size() >= 28*3)
 			assert(flags.visibility_range_end > 0.0)
+			var weights: PackedVector2Array = flags.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]
+			assert(weights.count(Vector2.ZERO)==2*weights.count(Vector2.RIGHT))
+			assert(weights.size()>0)
+			var walk := parent.get_node("TownArt/Sidewalk") as MeshInstance3D
+			assert(walk.mesh.get_faces().size()==int(counts.sidewalks)*30)
+			TOWN.awnings(parent,[Transform3D.IDENTITY],[6.4,7.0,5.9],true)
+			var canopy := parent.get_node("TownCanvas") as MeshInstance3D
+			assert(canopy.mesh.get_aabb().position.y>2.0)
+			assert(canopy.mesh.get_faces().size()==165)
+			assert(canopy.visibility_range_end>0.0)
 		parent.free()
 	assert(sidewalks>600)
 	assert(precincts==2)
