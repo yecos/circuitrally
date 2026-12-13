@@ -33,8 +33,11 @@ func _ready() -> void:
 	noise_state += int(get_instance_id() & 65535)
 	max_distance = 50.0
 	volume_db = -6.5
-	play()
-	playback = get_stream_playback() as AudioStreamGeneratorPlayback
+	# Sin ventana (pruebas y CI) no se reproduce: en Windows, Godot 4.7.2 puede caerse
+	# al cerrar (-1073741819) mientras suena un AudioStreamGenerator.
+	if DisplayServer.get_name() != "headless":
+		play()
+		playback = get_stream_playback() as AudioStreamGeneratorPlayback
 	# Preparar el primer bloque antes del primer fotograma.
 	_process(0.0)
 
