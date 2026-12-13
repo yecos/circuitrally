@@ -4,6 +4,7 @@ extends Node3D
 ## montados, curvas, salidas, perfil, minimapa, iluminación y medición. Sin carrera
 ## ni física: no depende de gameplay/.
 ##
+## Copiloto: las notas de rally se generan de la ruta y se anuncian a la velocidad elegida.
 ## Vuelo: botón derecho para mirar, WASD para moverse, Q/E para bajar y subir,
 ## Mayús para ir más rápido y la rueda para cambiar la velocidad. T: vista cenital
 ## (WASD desplaza, rueda acerca). Re Pág / Av Pág: 500 m adelante o atrás.
@@ -11,7 +12,7 @@ extends Node3D
 signal studio_ready
 
 const MEASURE_SECONDS := 5.0
-const OVERLAYS := ["Sectores", "Segmentos", "Curvas", "Salidas"]
+const OVERLAYS := ["Sectores", "Segmentos", "Curvas", "Salidas", "Notas"]
 
 var route: RallyRoute
 var world: RallyWorld3D
@@ -22,6 +23,12 @@ var top_camera: Camera3D
 ## Punto que sigue el streaming: bajo la cámara.
 var probe: Node3D
 var minimap: RallyMinimap
+var copilot: RallyCopilotHud
+var voice: CopilotVoice
+var pacenotes: Array[Pacenote] = []
+## Velocidad con la que el copiloto calcula la antelación de sus avisos.
+var copilot_speed := 30.0
+var voice_enabled := true
 var profile: RallyProfileGraph
 var is_ready := false
 var top_view := false
@@ -56,6 +63,7 @@ func _ready() -> void:
 	route = RallyRoute.new()
 	route.name = "RallyRoute"
 	add_child(route)
+	pacenotes = RallyPacenotes.generate_default(route.data)
 	world = RallyWorld3D.attach(route)
 	world.build_base()
 
@@ -177,8 +185,14 @@ func _build_overlays() -> void:
 		_label(_overlays["Curvas"], route.frame_at_distance(mid).point + Vector3.UP * 4.0, text, color, 500.0)
 	for sp in data.spawn_points:
 		_marker(_overlays["Salidas"], float(sp.distance), 6.0, Color("#3ddc84"), str(sp.label), 1200.0)
+	for n in pacenotes:
+		if n.merged:
+			continue
+		_label(_overlays["Notas"], route.frame_at_distance(n.distance).point + Vector3.UP * 7.0,
+			n.text, RallyCopilotHud.note_color(n), 450.0)
 	set_overlay("Segmentos", false)
 	set_overlay("Salidas", false)
+	set_overlay("Notas", false)
 
 static func _kind_name(kind: String) -> String:
 	match kind:
@@ -261,6 +275,11 @@ func _build_ui() -> void:
 	var collisions := panel.add_text()
 	collisions.text = "Colisiones: aún no hay (RALLY-04B, #43). Controles de paso: los define RALLY-06 (#45); hoy se marcan los cortes de sector."
 
+	panel.add_heading("Copiloto")
+	panel.add_text().text = "%d notas generadas desde la geometría. Se anuncian ~3 s antes a la velocidad elegida." % pacenotes.size()
+	panel.add_slider("Velocidad (m/s)", 10.0, 70.0, copilot_speed, func(value: float) -> void: copilot_speed = value)
+	panel.add_check("Voz y avisos", voice_enabled, func(on: bool) -> void: voice_enabled = on)
+
 	panel.add_heading("Iluminación")
 	var presets: Array = Array(WeatherState.TIME_PRESETS)
 	panel.add_options(presets, presets.find("day"),
@@ -271,6 +290,20 @@ func _build_ui() -> void:
 	_perf = panel.add_text()
 	panel.add_buttons({"Medir %d s" % int(MEASURE_SECONDS): start_measure})
 
+	voice = CopilotVoice.new()
+	add_child(voice)
+	copilot = RallyCopilotHud.new()
+	copilot.name = "Copilot"
+	copilot.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	copilot.offset_left = -340.0
+	copilot.offset_top = 345.0
+	copilot.offset_right = -10.0
+	copilot.offset_bottom = 345.0 + RallyCopilotHud.ROW * RallyCopilotHud.VISIBLE_AHEAD
+	layer.add_child(copilot)
+	copilot.set_notes(pacenotes)
+	copilot.note_announced.connect(func(n: Pacenote) -> void:
+		if voice_enabled:
+			voice.say(n))
 	minimap = RallyMinimap.new()
 	minimap.name = "Minimap"
 	minimap.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
@@ -320,6 +353,7 @@ func _update_info() -> void:
 	minimap.set_marker(probe.global_position, atan2(fwd.x, -fwd.z))
 	minimap.set_active_segments(streamer.built_segments(0))
 	profile.set_marker(d)
+	copilot.update_position(d, copilot_speed)
 	var st := streamer.stats
 	var lines := [
 		"%d fps · %.1f ms" % [Engine.get_frames_per_second(), 1000.0 / maxf(1.0, Engine.get_frames_per_second())],
