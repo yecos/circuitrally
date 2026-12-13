@@ -97,3 +97,10 @@ Comprueba carga de los seis sectores y último segmento, cambio A/B y movimiento
 - Fuente con shader de ondas animadas; figuras de público procedurales con poses, ropa y tonos variados. Son figuras estilizadas provisionales, no personajes finales.
 - Validación de seis perfiles y 688 módulos de andén, dos conjuntos urbanos; tres capturas reales en salida, iglesia y plaza. No se modificó la ruta ni las físicas.
 - Pendiente: integración de fachadas y vegetación con el terreno, altura de bordillos, cielo y montañas con mayor detalle, modelos finales de público, evaluación de FPS y fusión con rivales.
+
+## V8 — horizonte, materiales y cámara
+- Relieve visual adicional en cordilleras lejanas, con transición por distancia aproximada de la ruta (550–1650 m), sin alterar el terreno físico. Más resolución en parches del horizonte; variación de masas boscosas, estratos de roca y grano/rugosidad de asfalto.
+- Cámara B a 3 m de altura, 5,8 m de seguimiento y anticipación, FOV 47°. A intacta. Se ocultan los marcadores luminosos rectangulares provisionales del GT en este playtest diurno; conserva su modelo y materiales originales.
+- Páramo con densidad de niebla 0,00072 y tonos de pastos menos brillantes.
+- Prueba de mundo: 6018 muestras de carretera, error máximo 0,014 m, costuras verificadas, 275712 triángulos base. Prueba de seis perfiles de arte superada. Capturas de revisión en km 0,265, 10,310 y 14,200.
+- Pendiente: modelos finales de vegetación, texturas PBR de producción, livery original, rendimiento al conducir y fusión con rivales. Persiste advertencia de dos objetos al cerrar Godot.

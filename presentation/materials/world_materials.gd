@@ -52,7 +52,9 @@ void fragment() {
 	float coarse = noise2(metres * 0.6);
 	float surface_grain = noise2(metres * 18.0);
 	float detail_fade = 1.0 - smoothstep(0.03,0.12,max(length(dFdx(metres)),length(dFdy(metres))));
-	base *= mix(1.0,0.88 + 0.24*coarse + (surface_grain-0.5)*0.36*detail_fade,rally_detail);
+	float chip=hash21(floor(metres*36.0));
+	float grit=smoothstep(0.74,0.98,chip);
+	base *= mix(1.0,0.82+0.30*coarse+(surface_grain-0.5)*0.46*detail_fade+grit*0.25*detail_fade,rally_detail);
 	float repair_patch = smoothstep(0.70,0.85,noise2(metres*0.38+vec2(12.0,6.0)));
 	base = mix(base,base*0.72,rally_detail*repair_patch*0.55);
 
@@ -86,6 +88,7 @@ void fragment() {
 	base = mix(base, wet_base, wet_mask * 0.78);
 
 	float dry_roughness = clamp(0.88 - aggregate * 0.075 - rubber * 0.10 + repair * 0.04, 0.64, 0.95);
+	dry_roughness = clamp(dry_roughness+(surface_grain-0.5)*0.18*rally_detail,0.58,0.98);
 	float wet_roughness = mix(0.22, 0.075, puddle);
 	ALBEDO = base;
 	ROUGHNESS = mix(dry_roughness, wet_roughness, wet_mask);

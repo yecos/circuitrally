@@ -153,7 +153,13 @@ void fragment() {
 	vec3 grass = mix(grass_low.rgb, grass_mid.rgb, large);
 	grass = mix(grass, paramo.rgb, alt);
 	float ground_patch = fbm(p * 0.23);
-	grass *= 0.57 + mid * 0.52 + ground_patch * 0.24 + fine * 0.12;
+	// Clusters of canopy and grass at several world scales; visible in distant hills.
+	float woodland = smoothstep(0.37,0.65,fbm(p*0.018+vec2(41.0,17.0)))*(1.0-alt);
+	float crowns = fbm(p*0.26+vec2(12.0,9.0));
+	grass = mix(grass,grass*vec3(0.47,0.65,0.51),woodland*0.83);
+	grass *= 0.63 + mid*0.38 + ground_patch*0.28 + fine*0.14 + woodland*crowns*0.22;
+	float grain_fade=1.0-smoothstep(0.06,0.30,max(length(dFdx(p)),length(dFdy(p))));
+	grass *= 1.0+(noise2(p*13.0)-0.5)*0.30*grain_fade;
 	grass = mix(grass, earth.rgb * 0.76, smoothstep(0.69,0.84,ground_patch)*0.32);
 	// Pendiente de la cara real (no la normal suavizada): los muros de los taludes
 	// son roca aunque sus vértices compartan normal con la parte llana.
@@ -167,11 +173,12 @@ void fragment() {
 	float stone = fbm(world_pos.yz * 0.8)*weights.x + fbm(world_pos.xz * 0.8)*weights.y + fbm(world_pos.xy * 0.8)*weights.z;
 	float strata = noise2(vec2(p.x*0.14+p.y*0.10,world_pos.y*1.3));
 	vec3 cliff = mix(rock.rgb*0.62, rock.rgb*1.18, smoothstep(0.18,0.82,stone));
-	cliff *= 0.83 + strata*0.30;
+	float fracture=1.0-smoothstep(0.018,0.075,abs(fract(world_pos.y*0.64+fbm(p*0.24)*1.8)-0.5));
+	cliff *= (0.74 + strata*0.46)*(1.0-fracture*0.22);
 	vec3 base = mix(grass, earth.rgb * (0.70 + stone * 0.60), to_earth);
 	base = mix(base, cliff, to_rock);
 	ALBEDO = base * mix(1.0, 0.7, wetness);
-	ROUGHNESS = mix(mix(0.92, 0.85, to_rock), 0.45, wetness);
+	ROUGHNESS = mix(mix(0.92, 0.72+stone*0.21, to_rock), 0.45, wetness);
 }
 """)
 

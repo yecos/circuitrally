@@ -46,7 +46,13 @@ func _ready() -> void:
 	player.track = route
 	add_child(player)
 	# Use existing GT-R1 visual selection and presentation stack.
-	VehiclePresenter3D.attach(player, player.state, Color("#ef4052"), route)
+	var presenter := VehiclePresenter3D.attach(player, player.state, Color("#ef4052"), route)
+	# The GT candidate already has baked headlights/taillights. Hide the
+	# temporary floating rectangular light markers for this daytime art test.
+	if presenter._visual.has_meta("gt_art_candidate"):
+		for marker in presenter._visual_detail_rig.get_children():
+			if marker is MeshInstance3D:
+				marker.hide()
 	camera = RaceCamera3D.new()
 	camera.target = player
 	camera.state = player.state
@@ -69,10 +75,10 @@ func _ready() -> void:
 
 func _apply_camera() -> void:
 	# B: centered chase composition, closer to the art references; A remains original.
-	camera.height = 3.7 if centered else 6.8
-	camera.follow_distance = 6.8 if centered else 10.6
-	camera.look_ahead = 6.5 if centered else 9.8
-	camera.base_fov = 50.0 if centered else 46.5
+	camera.height = 3.0 if centered else 6.8
+	camera.follow_distance = 5.8 if centered else 10.6
+	camera.look_ahead = 5.8 if centered else 9.8
+	camera.base_fov = 47.0 if centered else 46.5
 	camera.drift_follow_gain = 0.025 if centered else 0.075
 	camera.drift_follow_limit = 0.35 if centered else 1.05
 	camera.drift_look_gain = 0.08 if centered else 0.26

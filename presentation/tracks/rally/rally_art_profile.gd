@@ -5,7 +5,7 @@ const PROFILES := [
 	{"sky":"#447da7","horizon":"#a5c4d7","sun":"#ffe0ab","fog":"#cbd9d8","energy":1.48,"ambient":0.58,"density":0.00025,"saturation":1.10,"contrast":1.10},
 	{"sky":"#387a9c","horizon":"#c8d8bf","sun":"#ffdfaa","fog":"#cad8cc","energy":1.85,"ambient":0.56,"density":0.00030,"saturation":1.12,"contrast":1.10},
 	{"sky":"#386d9b","horizon":"#c6d7e1","sun":"#ffddb0","fog":"#c0d3df","energy":1.70,"ambient":0.53,"density":0.00042,"saturation":1.03,"contrast":1.10},
-	{"sky":"#7398ac","horizon":"#d5e2dd","sun":"#e9e9cf","fog":"#c4d5d7","energy":1.18,"ambient":0.68,"density":0.0011,"saturation":0.91,"contrast":1.04},
+	{"sky":"#7398ac","horizon":"#d5e2dd","sun":"#e9e9cf","fog":"#c4d5d7","energy":1.18,"ambient":0.68,"density":0.00072,"saturation":0.96,"contrast":1.04},
 	{"sky":"#426d91","horizon":"#d5cbb3","sun":"#ffd6a0","fog":"#c2cdd0","energy":1.62,"ambient":0.54,"density":0.00047,"saturation":1.04,"contrast":1.12},
 	{"sky":"#366b86","horizon":"#c3d6c3","sun":"#ffdfa6","fog":"#aebfb5","energy":1.46,"ambient":0.59,"density":0.00053,"saturation":1.09,"contrast":1.08},
 ]

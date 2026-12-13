@@ -18,7 +18,7 @@ static func _mesh(paramo: bool) -> Mesh:
 		var tip := base+v*rng.randf_range(0.12,0.38)+Vector3.UP*rng.randf_range(0.15,0.48)
 		var mid := base.lerp(tip,0.53)+Vector3.UP*0.06
 		var w := rng.randf_range(0.024,0.045)
-		var c := Color("#8c803f").lerp(Color("#d3bf79"),rng.randf()) if paramo else Color("#31521d").lerp(Color("#9eaf49"),rng.randf())
+		var c := Color("#776b35").lerp(Color("#a59a60"),rng.randf()) if paramo else Color("#264719").lerp(Color("#71883c"),rng.randf())
 		for p: Vector3 in [base-n*w,mid+n*w,mid-n*w,base-n*w,base+n*w,mid+n*w,mid-n*w,mid+n*w,tip]:
 			st.set_color(c)
 			st.add_vertex(p)
@@ -29,7 +29,7 @@ static func _mesh(paramo: bool) -> Mesh:
 	mat.cull_mode=BaseMaterial3D.CULL_DISABLED
 	mat.roughness=1.0
 	mat.backlight_enabled=true
-	mat.backlight=Color(0.20,0.25,0.12)
+	mat.backlight=Color(0.06,0.08,0.035)
 	mesh.surface_set_material(0,mat)
 	meshes[key]=mesh
 	return mesh
