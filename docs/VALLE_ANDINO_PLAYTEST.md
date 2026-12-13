@@ -110,3 +110,9 @@ Comprueba carga de los seis sectores y último segmento, cambio A/B y movimiento
 - Integración por MultiMesh en zonas 3, 5 y 6, con exclusiones existentes de calzada y ocupación. Histéresis de LOD para reducir cambios frecuentes. Modelos decorativos sin nuevas colisiones.
 - Prueba rally_nature_models_smoke.gd: nueve variantes de malla, presupuestos descendentes por LOD; árboles 6156/2816/1216 y 6324/2888/1244 triángulos; roca 240/110/49. Capturas reales en km 10,310, 17,900 y 22,000.
 - Pendientes: copas más densas y texturizadas, integración de rocas con taludes, cascadas, vegetación de producción, livery y FPS durante conducción. No se modificó la física ni se fusionó con rivales.
+
+## V10 — agua de montaña (prototipo)
+- Ocho canales de agua visuales seleccionados por perfiles descendentes del terreno: cuatro cascadas/rápidos (km 8,850; 11,850; 17,710; 19,350) y cuatro quebradas (km 10,210; 20,595; 22,095; 23,710).
+- Malla de cinta con shader de flujo animado y rocío localizado en las cascadas; rocas decorativas en los extremos. Se excluyen calzada, plataformas, túneles y puentes en los puntos comprobados. No cambia el drenaje físico ni añade colisiones.
+- Prueba `godot --headless --path . --script tests/presentation/rally_water_features_smoke.gd` superada: 50 segmentos, 4+4 elementos, sin CollisionShape3D nuevos. Capturas de cámara de carrera en km 8,810, 17,670 y 22,055.
+- Pendiente: visibilidad de las cascadas desde cámara de carrera (la primera queda parcialmente oculta por el talud y los árboles), continuidad y contacto de la cinta con el terreno entre muestras, integración con cauces existentes, materiales de roca húmeda de producción, efectos de espuma, vegetación ribereña y rendimiento. No son simulaciones de agua ni acantilados definitivos.

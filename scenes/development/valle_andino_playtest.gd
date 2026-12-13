@@ -25,6 +25,7 @@ var smoke_start := Vector3.ZERO
 const EVENT_DRESSING = preload("res://presentation/tracks/rally/rally_event_dressing.gd")
 var event_counts := {}
 const TOWN_ART = preload("res://presentation/tracks/rally/rally_town_art.gd")
+const WATER_FEATURES = preload("res://presentation/tracks/rally/rally_water_features.gd")
 const NATURE_MODELS = preload("res://presentation/tracks/rally/rally_nature_models.gd")
 const VERGE_ART = preload("res://presentation/tracks/rally/rally_verge_art.gd")
 var safety_counts := {}
@@ -113,6 +114,7 @@ func _stream(d: float) -> void:
 			var node := world.build_segment(s)
 			_decorate(node, s)
 			_decorate_safety(node, s)
+			WATER_FEATURES.build(route,node,s)
 			event_counts[s] = EVENT_DRESSING.build(route,node,s)
 			VERGE_ART.build(route,node,s)
 			if full_art and s<3:
