@@ -14,6 +14,8 @@ const LINES_RANGE := 450.0
 const RANGE_MARGIN := 40.0
 
 var route: RallyRoute
+## Coloca los recursos del catálogo (RALLY-08) en cada segmento.
+var with_props := true
 var tiles: RallyTerrainTiles3D
 var _segments := {}
 var _low := {}
@@ -29,6 +31,7 @@ static func attach(rally_route: RallyRoute) -> RallyWorld3D:
 
 func _exit_tree() -> void:
 	RallyMaterials3D.clear()
+	RallyAssetCatalog.clear()
 
 func segment_count() -> int:
 	return route.data.segments.size()
@@ -121,12 +124,17 @@ func prepare_segment(index: int) -> Dictionary:
 		tiles.add_tile(batch, t, RallyTerrainTiles3D.HIGH_STEP)
 		terrain_triangles += batch.triangles
 		tile_meshes.append([t, batch.commit(), batch.offset])
+	var props_started := Time.get_ticks_usec()
+	var props := RallyScatter3D.prepare(route, index) if with_props else {}
+	var props_ms := (Time.get_ticks_usec() - props_started) / 1000.0
 	return {"index": index, "road": road, "tiles": tile_meshes, "road_ms": road_ms,
+		"props": props, "props_ms": props_ms,
 		"ms": (Time.get_ticks_usec() - started) / 1000.0, "terrain_triangles": terrain_triangles}
 
 ## Deja listo lo que comparten los hilos: materiales e índice espacial de la ruta.
 func prepare_threads() -> void:
 	RallyMaterials3D.warm_up()
+	RallyAssetCatalog.warm_up()
 	route.data.closest_distance(route.data.positions[0])
 
 ## Monta en el árbol un segmento preparado (hilo principal). Rápido: solo crea nodos.
@@ -153,6 +161,8 @@ func commit_segment(prepared: Dictionary) -> Node3D:
 			var low: MeshInstance3D = _low[t]
 			low.visibility_range_begin = RallyTerrainTiles3D.HIGH_RANGE
 			low.visibility_range_begin_margin = RANGE_MARGIN
+	if not (prepared.props as Dictionary).is_empty():
+		node.add_child(RallyScatter3D.make_node(prepared.props))
 	add_child(node)
 	_segments[index] = node
 	stats.segments[index] = {
@@ -162,6 +172,8 @@ func commit_segment(prepared: Dictionary) -> Node3D:
 		"road_triangles": int(prepared.road.triangles),
 		"terrain_tiles": prepared.tiles.size(),
 		"terrain_triangles": int(prepared.terrain_triangles),
+		"props_ms": float(prepared.props_ms),
+		"props": int((prepared.props as Dictionary).get("instances", 0)),
 	}
 	return node
 

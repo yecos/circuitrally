@@ -102,6 +102,8 @@ func _load_stage() -> void:
 	route = RallyRoute.new()
 	add_child(route)
 	world = RallyWorld3D.attach(route)
+	# El arte propio de Valle sustituye al catálogo provisional (RALLY-08).
+	world.with_props = false
 	await _loading_step("Generando el terreno", 0.10)
 	world.build_base()
 	world.prepare_threads()

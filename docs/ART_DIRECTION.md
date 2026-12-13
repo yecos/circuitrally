@@ -6,6 +6,7 @@ Responsable: yecos. El estilo definitivo está pendiente de ART-01 (#7) y del ac
 - Coches GT de bajo detalle, con pintura brillante y un color por equipo.
 - Materiales procedurales de asfalto, pianos, escapatorias y hierba, sin texturas externas.
 - Valle Andino: adoquín, grava, terreno por altitud y pendiente, agua, hormigón y marcas viales (`presentation/tracks/rally/rally_materials.gd`), también procedurales. Para sustituirlos basta con cambiar el material: la calzada lleva UV de 0 a 1 a lo ancho y 1 cada 5 m a lo largo.
+- Valle Andino: 26 recursos provisionales de bajo detalle (arquitectura colonial, fincas, vegetación andina, rocas, seguridad vial, público y mobiliario), con color por vértice y un solo material (`presentation/environment/rally/rally_asset_catalog.gd`). Lámina: `tools/dev/rally_asset_sheet.gd`.
 - Tres momentos del día (día, hora dorada y noche) combinables con lluvia.
 - Render Forward+ con niebla, reflejos y oclusión ambiental.
 
@@ -15,6 +16,7 @@ Responsable: yecos. El estilo definitivo está pendiente de ART-01 (#7) y del ac
 - El aspecto no define la colisión: la caja física del coche mide 1,55 × 0,72 × 3,0 m y pertenece a jugabilidad.
 - Todo elemento repetido lleva distancia de visibilidad (`AssetLibrary3D.apply_lod`).
 - Los elementos junto a la pista se colocan fuera de `TrackSpline.get_barrier_offset()`.
+- Recursos de rally: `assets/rally/<id>.glb` sustituye al provisional del mismo `id`. Origen en el centro de la base, frente hacia -Z, medidas del catálogo con un 25 % de tolerancia y una sola malla (se dibuja con MultiMesh).
 
 ## Recursos externos
 Anota aquí cada recurso antes de subirlo. Sin licencia compatible, no se incorpora.
