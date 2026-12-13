@@ -243,6 +243,7 @@ func _physics_process(delta: float) -> void:
 
 ## Copia la simulación al contrato que lee la presentación.
 func publish_state() -> void:
+	state.ride_height = ride_height
 	state.speed_kmh = speed_kmh
 	state.longitudinal_speed = longitudinal_speed
 	state.lateral_speed_body = lateral_speed_body

@@ -70,11 +70,14 @@ export function detectBlender(configured) {
 
 // Escenas abribles: la principal y las de scenes/development (las .tscn).
 export function listScenes(root) {
-  const scenes = [{ id: "main", label: "Juego (escena principal)", path: null }];
+  const scenes = [
+    { id: "main", label: "Juego · Valle Andino (escena principal)", path: null },
+    { id: "circuito", label: "Circuito de entrenamiento (2,8 km)", path: "res://scenes/main.tscn" },
+  ];
   const dir = path.join(root, "scenes", "development");
   let files = [];
   try { files = fs.readdirSync(dir).filter((f) => f.endsWith(".tscn")).sort(); } catch { /* sin escenas */ }
-  const labels = { "art_studio.tscn": "Art Studio", "gameplay_lab.tscn": "Gameplay Lab", "art_studio_gt_r1.tscn": "Art Studio · GT-R1", "rally_track_studio.tscn": "Rally Track Studio" };
+  const labels = { "art_studio.tscn": "Art Studio", "gameplay_lab.tscn": "Gameplay Lab", "art_studio_gt_r1.tscn": "Art Studio · GT-R1", "rally_track_studio.tscn": "Rally Track Studio", "valle_andino_playtest.tscn": "Valle Andino · 25 km" };
   for (const f of files) scenes.push({ id: f.replace(/\.tscn$/, ""), label: labels[f] || f.replace(/\.tscn$/, "").replace(/_/g, " "), path: `res://scenes/development/${f}` });
   return scenes;
 }

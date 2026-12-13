@@ -10,6 +10,8 @@ extends Camera3D
 @export var speed_fov_gain: float = 9.0
 @export var drift_look_gain: float = 0.26
 @export var drift_follow_gain: float = 0.075
+@export var drift_follow_limit: float = 1.05
+@export var drift_look_limit: float = 3.0
 @export var drift_fov_gain: float = 2.4
 @export var brake_push_gain: float = 0.85
 @export var acceleration_pull_gain: float = 0.52
@@ -41,8 +43,8 @@ func _process(delta: float) -> void:
 	var forward := -target_transform.basis.z.normalized()
 	var right := target_transform.basis.x.normalized()
 	var lateral_velocity := state.lateral_speed_body
-	var drift_target_offset := clampf(lateral_velocity * drift_look_gain, -3.0, 3.0)
-	var drift_camera_offset := clampf(lateral_velocity * drift_follow_gain, -1.05, 1.05)
+	var drift_target_offset := clampf(lateral_velocity * drift_look_gain, -drift_look_limit, drift_look_limit)
+	var drift_camera_offset := clampf(lateral_velocity * drift_follow_gain, -drift_follow_limit, drift_follow_limit)
 
 	var speed_ratio: float = clampf(state.speed_kmh / 170.0, 0.0, 1.0)
 	var accel_pull := clampf(state.longitudinal_accel_g, -1.2, 1.2)

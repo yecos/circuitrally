@@ -53,8 +53,12 @@ func _ready() -> void:
 	add_child(effects)
 	_build_audio()
 	state.impact_registered.connect(_on_impact_registered)
+	position.y = -state.ride_height
 
 func _physics_process(delta: float) -> void:
+	# El origen del coche va ride_height por encima de la calzada; el modelo apoya
+	# las ruedas en su propio origen, así que se baja esa distancia (#59).
+	position.y = -state.ride_height
 	if state.active:
 		_update_gt_lod(delta)
 		_update_visuals(delta)

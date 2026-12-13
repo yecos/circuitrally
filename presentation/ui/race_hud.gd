@@ -20,6 +20,15 @@ var track: TrackSpline
 var follow: Node3D
 var rival_markers: Array[Node3D] = []
 var field_size: int = 0
+## Modo tramo (punto a punto). Con stage_title, el HUD muestra kilómetros y el nombre del sector.
+var stage_title: String = ""
+var stage_length_m: float = 0.0
+var stage_distance_m: float = 0.0
+var stage_sector_name: String = ""
+var stage_sector_index: int = 1
+## Posición de las marcas de sector en la barra de progreso (0..1).
+var split_fractions: Array[float] = [1.0 / 3.0, 2.0 / 3.0]
+var controls_text: String = "W/S CONDUCIR  ·  A/D GIRAR  ·  ESPACIO FRENO  ·  SHIFT TURBO  ·  E BOXES  ·  R REPETICIÓN  ·  T HORA  ·  Y LLUVIA"
 
 var _font: SystemFont
 var _font_italic: SystemFont
@@ -31,6 +40,7 @@ var _timing_label: Label
 var _sector_label: Label
 var _sector_delta_label: Label
 var _best_label: Label
+var _best_caption: Label
 var _progress_fill: ColorRect
 var _progress_dot: Panel
 var _status_label: Label
@@ -104,7 +114,7 @@ func _build_hud() -> void:
 	_progress_fill.size = Vector2(0, 8)
 	_progress_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	progress.add_child(_progress_fill)
-	for fraction in [1.0 / 3.0, 2.0 / 3.0]:
+	for fraction in split_fractions:
 		var split := ColorRect.new()
 		split.color = YELLOW
 		split.position = Vector2(480.0 * fraction - 1.5, 2)
@@ -118,7 +128,7 @@ func _build_hud() -> void:
 	_flag_label = _make_label_in(self, "AMARILLA", 15, Vector2.ZERO, Vector2.ZERO, YELLOW)
 	_flag_label.name = "RaceFlagLabel"
 	_flag_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_anchor(_flag_label, Vector2(0.5, 0), Vector2(-60, 50), Vector2(120, 22))
+	_anchor(_flag_label, Vector2(0.5, 0), Vector2(-160, 50), Vector2(320, 22))
 
 	_start_panel = _make_panel("StartSequencePanel", Vector2(0.5, 0), Vector2(-147, 80), Vector2(294, 72))
 	for i in range(5):
@@ -138,7 +148,7 @@ func _build_hud() -> void:
 	_sector_label = _make_label_in(timing, "SECTOR 1", 18, Vector2(16, 62), Vector2(120, 24), WHITE)
 	_sector_delta_label = _make_label_in(timing, "", 18, Vector2(110, 62), Vector2(124, 24), GREEN)
 	_sector_delta_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_make_label_in(timing, "MEJOR VUELTA", 18, Vector2(16, 92), Vector2(130, 24), MUTED)
+	_best_caption = _make_label_in(timing, "MEJOR VUELTA", 18, Vector2(16, 92), Vector2(130, 24), MUTED)
 	_best_label = _make_label_in(timing, "--:--.---", 18, Vector2(110, 92), Vector2(124, 24), WHITE)
 	_best_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
@@ -199,7 +209,7 @@ func _build_hud() -> void:
 
 	# Abajo al centro: ayuda de controles, solo al empezar.
 	_controls_panel = _make_panel("ControlsPanel", Vector2(0.5, 1), Vector2(-370, -48), Vector2(740, 32))
-	var controls := _make_label_in(_controls_panel, "W/S CONDUCIR  ·  A/D GIRAR  ·  ESPACIO FRENO  ·  SHIFT TURBO  ·  E BOXES  ·  R REPETICIÓN  ·  T HORA  ·  Y LLUVIA", 14, Vector2(0, 4), Vector2(740, 24), WHITE)
+	var controls := _make_label_in(_controls_panel, controls_text, 14, Vector2(0, 4), Vector2(740, 24), WHITE)
 	controls.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 	_update_start_light_hud()
@@ -279,6 +289,14 @@ func _update_hud(delta: float) -> void:
 			else:
 				_status_label.text = ""
 
+	if stage_title != "":
+		_lap_label.text = "%.1f / %.1f KM" % [stage_distance_m / 1000.0, stage_length_m / 1000.0]
+		_sector_label.text = "SECTOR %d/%d" % [stage_sector_index, split_fractions.size() + 1]
+		_best_caption.text = "TRAMO"
+		_best_label.text = stage_title
+		_flag_label.text = stage_sector_name.to_upper()
+		_flag_label.add_theme_color_override("font_color", WHITE)
+		return
 	_flag_label.text = _flag_name(race.flag)
 	_flag_label.add_theme_color_override("font_color", _flag_color(race.flag))
 

@@ -1,0 +1,58 @@
+# Valle Andino — versión de pruebas A/B
+
+Rama experimental: `exp/valle-andino-camera-playtest`. No cambia la escena principal del juego.
+
+## Abrir
+
+Desde una copia limpia o worktree:
+```
+git fetch origin
+git worktree add ../circuitrally-valle-playtest origin/exp/valle-andino-camera-playtest
+cd ../circuitrally-valle-playtest
+node tools/dev/install_valle_art.mjs
+godot --headless --editor --import --quit
+godot --path . res://scenes/development/valle_andino_playtest.tscn
+```
+
+En Windows usar el ejecutable Godot 4.7.2 instalado (ruta completa si no está en PATH). Desde el Hub apuntar la configuración a esa copia; elegir Godot → Valle Andino · Playtest 25 km (cámara A/B). También desde la terminal: `node tools/hub/rally.mjs escena valle_andino_playtest`.
+
+## Arte completo (equipo de desarrollo)
+
+El paquete de 24 modelos con 3 LOD, texturas y catálogos de Valle Andino está en el repositorio privado [circuitrally-playtest-assets](https://github.com/yecos/circuitrally-playtest-assets). Aceptar la invitación de GitHub y usar `gh auth login` si no hay sesión; ejecutar el instalador anterior una sola vez. El instalador no sobreescribe una carpeta local existente. Los modelos permanecen fuera del historial público; se destinan a pruebas internas. Procedencia: Higgsfield / Tripo H3.1 y preparación Blender; revisión de derechos de publicación abierta pendiente. La escena coloca las mismas casas, cafetales, palmas, rocas y vegetación del prototipo de arte, con LOD por distancia; los 24 modelos están disponibles; se colocan además guardarraíles, muros, cercas, señales y postes. Los modelos de puente y túnel candidatos no sustituyen las estructuras funcionales existentes. El HUD informa si el paquete está instalado.
+
+## Controles
+
+- WASD o flechas: conducción original.
+- Espacio: freno; Shift: turbo.
+- C: cámara A (existente) / B (centrada, predeterminada).
+- P: piloto automático del controlador existente.
+- F1–F6: salto al inicio de cada sector.
+- R: recuperación sobre la ruta; Esc: salir.
+
+## Alcance
+
+Trazado abierto completo (~25 km y 50 segmentos); las mallas se construyen a demanda para los segmentos próximos al coche. Conducción libre usando ArcadeCarController3D, altura real del terreno y GT-R1 existente. La carga de mallas es síncrona en esta prueba y puede producir pausas. No es streaming asíncrono final. Con el paquete privado instalado se usa la ambientación real del prototipo; si falta, se muestra una advertencia en HUD y se usa vegetación provisional. Los modelos nuevos no se publican en el repositorio abierto hasta verificar sus derechos de redistribución. Se generan protecciones por las marcas guard/wall/cliff del trazado y colisiones en pretiles y paredes de túnel. No hay todavía rivales, clasificación ni cronometraje oficial. La ruta no se cierra en bucle. No se han editado las físicas del controlador.
+
+## Prueba reproducible
+
+`godot --headless --fixed-fps 60 --path . res://scenes/development/valle_andino_playtest.tscn -- smoke`
+
+Comprueba carga de los seis sectores y último segmento, cambio A/B y movimiento con entrada de acelerador. No equivale a una conducción completa de los 25 km ni a pruebas de rendimiento en Windows.
+
+## Infraestructura y protección — revisión experimental
+
+- Guardarraíles y muros de catálogo en módulos de aproximadamente 4 m, orientados a la carretera y agrupados por tramo para LOD.
+- Colisiones de cajas simplificadas en protecciones, pretiles y túneles; cada segmento posee sus cuerpos y se descarga con ellos. Los elementos rurales son solamente visuales.
+- Se descartan posiciones de protección que invadan otra curva según el contrato de la ruta. No se alteraron los datos de ruta ni el controlador de conducción.
+- Prueba Linux: seis sectores, segmento final, 759 formas de protección en la ventana del km 10,31 y avance de 19,87 m con acelerador. Consulta de rayos en segmento 20: 233 formas, intersección con protección y centro de carretera libre en el punto comprobado.
+- Pendiente: revisar visualmente los empalmes, orientación de señales, impacto conduciendo a velocidad, colisiones en todos los tramos, rendimiento y fuga de objetos al cerrar (12 instancias en smoke). No es validación de producción.
+
+## Ambientación de competición (prototipo)
+
+- Pórticos de salida y meta visuales, a 12 m del inicio y 12 m antes de la meta de simulación. No modifican cronometraje ni límites de la etapa.
+- Dos parques de asistencia, vehículos médicos y de organización, carpas, señalética, banderas, público y gradas estilizadas, creados con geometría original procedural y colores provisionales de Circuit Rally. No son modelos finales de alta fidelidad.
+- Se usan los eventos de espectadores y las plataformas del terreno; se reserva espacio de la dispersión de vegetación y edificios. Las señales kilométricas se omiten donde el terreno o la carretera no permiten colocarlas con seguridad.
+- La geometría se agrupa por material y forma (MultiMesh) y se descarga con su segmento. No se agregan colisiones para público, decoración ni mobiliario.
+- Validación aislada de los 50 segmentos: 2 pórticos, 11 zonas de público, 2 parques, 18 señales kilométricas y 970 piezas de geometría.
+- Reproducir: `godot --headless --path . --script tests/presentation/rally_event_dressing_smoke.gd`.
+- Pendiente: revisión visual a cámara de carrera, sustitución de vehículos/público provisionales por modelos definitivos, identidad gráfica aprobada, iluminación por bioma, rendimiento y pruebas de conducción de largo recorrido.
