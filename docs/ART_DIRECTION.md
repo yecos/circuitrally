@@ -22,3 +22,7 @@ Anota aquí cada recurso antes de subirlo. Sin licencia compatible, no se incorp
 | Archivo | Autor u origen | Licencia |
 | --- | --- | --- |
 | `assets/generated/*.glb` | Propios, `tools/generate_assets_blender.py` | Del proyecto |
+
+### Valle Andino · Amanecer (13 de diciembre de 2026)
+
+Ilustración original generada con ChatGPT para Circuit Rally en `assets/ui/valle_andino_amanecer.png`. Uso del resultado según https://openai.com/policies/terms-of-use/ y sujeto a derechos de terceros. El GT azul 07 y el paisaje son interpretaciones artísticas. Godot compone los textos y el avance por etapas en `presentation/ui/valle_loading.gd`. Las vistas de la Galería muestran el paso del 68 % en un montaje de interfaz. La alternativa B usa los puntos de elevación de la ruta.

@@ -51,6 +51,8 @@ func _ready() -> void:
 	effects.state = state
 	effects.track = track
 	add_child(effects)
+	if _wheel_nodes.size() == 4:
+		effects.set_rear_wheels(to_local(_wheel_nodes[2].global_position), to_local(_wheel_nodes[3].global_position))
 	_build_audio()
 	state.impact_registered.connect(_on_impact_registered)
 	position.y = -state.ride_height
@@ -182,6 +184,7 @@ func _build_audio() -> void:
 	var engine_audio := EngineAudio3D.new()
 	engine_audio.name = "EngineAudio"
 	engine_audio.state = state
+	engine_audio.variant = int(_visual.get_meta("gt_variant", 1))
 	add_child(engine_audio)
 
 	_fx_audio = VehicleFxAudio3D.new()
@@ -193,6 +196,8 @@ func set_environment_visuals(wetness: float, night_factor: float) -> void:
 	_weather_wetness = clampf(wetness, 0.0, 1.0)
 	if effects:
 		effects.wetness = _weather_wetness
+	if _fx_audio:
+		_fx_audio.wetness = _weather_wetness
 	_night_factor = clampf(night_factor, 0.0, 1.0)
 	for headlight in _headlight_lights:
 		if not is_instance_valid(headlight):

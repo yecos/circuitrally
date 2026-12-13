@@ -146,8 +146,8 @@ func _build_lines() -> void:
 			if mid < DASH_LENGTH:
 				_line_strip("line_yellow", yellow, f0, f1, 0.0, 0.0)
 		else:
-			for offset: float in [-0.1, 0.1]:
-				_line_strip("line_yellow", yellow, f0, f1, offset, offset, 0.1)
+			for offset: float in [-0.085, 0.085]:
+				_line_strip("line_yellow", yellow, f0, f1, offset, offset, 0.075)
 
 func _line_strip(key: String, material: Material, f0: Dictionary, f1: Dictionary, l0: float, l1: float, width := LINE_WIDTH) -> void:
 	var n0: Vector3 = f0.normal
@@ -163,7 +163,7 @@ func _line_strip(key: String, material: Material, f0: Dictionary, f1: Dictionary
 ## Franja que baja del borde del arcén al terreno exacto. Tapa la unión entre la
 ## calzada y la malla de terreno, cuyos vértices bajo la calzada se hunden.
 func _build_verge() -> void:
-	var material := RallyMaterials3D.terrain()
+	var material := RallyMaterials3D.verge()
 	var skip := RallyRouteData.FLAG_BRIDGE | RallyRouteData.FLAG_TUNNEL
 	for side: float in [-1.0, 1.0]:
 		var rows: Array[PackedVector3Array] = []
@@ -189,15 +189,17 @@ func _build_verge() -> void:
 			for c in range(VERGE_OFFSETS.size() - 1):
 				if not (valid[k][c] and valid[k][c + 1] and valid[k + 1][c] and valid[k + 1][c + 1]):
 					continue
-				var a := rows[k][c]
-				var b := rows[k][c + 1]
-				var cc := rows[k + 1][c + 1]
-				var d := rows[k + 1][c]
-				var n := _face_normal(a, b, cc, d)
-				verge.flat_quad("verge", material, a, b, cc, d, n)
+				var u0 := Vector2(VERGE_OFFSETS[c], 0.0)
+				var u1 := Vector2(VERGE_OFFSETS[c + 1], 0.0)
+				verge.quad("verge", material, rows[k][c], rows[k][c + 1], rows[k + 1][c + 1], rows[k + 1][c],
+					_row_normal(rows, k, c), _row_normal(rows, k, c + 1),
+					_row_normal(rows, k + 1, c + 1), _row_normal(rows, k + 1, c), u0, u1, u1, u0)
 
-static func _face_normal(a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> Vector3:
-	var n := (c - a).cross(d - b)
+## Normal suave de un vértice de la franja, a partir de sus vecinos.
+static func _row_normal(rows: Array[PackedVector3Array], k: int, c: int) -> Vector3:
+	var along := rows[mini(k + 1, rows.size() - 1)][c] - rows[maxi(k - 1, 0)][c]
+	var across := rows[k][mini(c + 1, rows[k].size() - 1)] - rows[k][maxi(c - 1, 0)]
+	var n := across.cross(along)
 	if n.length_squared() < 1e-8:
 		return Vector3.UP
 	n = n.normalized()

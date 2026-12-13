@@ -2,6 +2,15 @@
 
 Registro breve para el otro desarrollador y los asistentes. Lo más reciente, arriba.
 
+## 2026-12-13 · Arte del paisaje, efectos y carga
+
+Publicado en develop. Niyes112: taludes y bordes nuevos, frailejones, cielo y asfalto, huellas, humo, sonidos y pantalla de carga. Nada cambia la física ni añade colisiones (piedras y plantas se atraviesan). Para probar: INICIAR y luego juego. Pendiente: probar la mezcla de sonido al volante, medir de nuevo el rendimiento hacia los 8.500 m (hubo picos sueltos) y la escala del GT.
+
+## 2026-12-13 · Efectos V17
+- Segunda pasada de humo y sonido. Captura de derrape con Vulkan y mezcla de prueba de 10 s sin cortes del generador. El clima sonoro se activa en escenas con WeatherEffects3D.
+
+- Presentación local sin cambios de física. Prueba en tests/presentation/vehicle_feedback_smoke.gd. Las chispas estiman el contacto por velocidad porque la señal solo transmite velocidad de impacto e impulso. Pendiente valorar la mezcla al volante.
+
 ## 2026-12-13 17:12 (UTC-05)
 
 Valle Andino V17 publicado en develop: une el arte, la cámara (Cerca/Seguimiento/Alta) e instrumentos V12–V16 con tu conducción, daño, rivales y carga. La decoración de cada tramo se prepara en el mismo hilo que sus mallas. H alterna HUD de carrera, instrumentos de Valle y ninguno. Para probar: INICIAR; si no tienes los modelos, node tools/dev/install_valle_art.mjs; luego juego.

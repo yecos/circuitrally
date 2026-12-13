@@ -11,11 +11,21 @@ var _rear_wheel_local_positions: Array[Vector3] = [
 	Vector3(0.82, 0.28, 0.88)
 ]
 var _skid_root: Node3D
-var _skid_marks: Array[Node3D] = []
-var _skid_timer: float = 0.0
+const MAX_SEGMENTS := 240
+var _ribbons: Array[ImmediateMesh] = []
+var _edges: Array[PackedVector3Array] = []
+var _ink: Array[float] = []
+var _times: Array[float] = []
+var _clock := 0.0
+var _refresh := 0.0
+var _drawing := false
+var _rubber := StandardMaterial3D.new()
+var _spark_delay := 0.0
 var _smoke_timer: float = 0.0
 var _dust_timer: float = 0.0
 var _engine_smoke_timer: float = 0.0
+static var _cloud_texture: ImageTexture
+var _right_smoke: GPUParticles3D
 var _tire_smoke_gpu: GPUParticles3D
 var _offroad_dust_gpu: GPUParticles3D
 var _gravel_debris_gpu: GPUParticles3D
@@ -25,20 +35,54 @@ func _ready() -> void:
 	_build_effects()
 
 func _physics_process(delta: float) -> void:
+	_clock += delta
+	_spark_delay = maxf(0.0, _spark_delay - delta)
 	if state.active:
 		_update_effects(delta)
+	else:
+		_drawing = false
+		for emitter in [_tire_smoke_gpu, _right_smoke, _wet_spray_gpu, _offroad_dust_gpu, _gravel_debris_gpu]:
+			emitter.emitting = false
+	if not _times.is_empty() and _clock - _times[0] > 16.0 and _clock >= _refresh:
+		_redraw()
+
+func _exit_tree() -> void:
+	if is_instance_valid(_skid_root):
+		_skid_root.queue_free()
 
 func _build_effects() -> void:
 	_skid_root = Node3D.new()
 	_skid_root.name = "SkidMarks"
+	_skid_root.top_level = true
+	_rubber.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_rubber.vertex_color_use_as_albedo = true
+	_rubber.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_rubber.roughness = 1.0
+	var tread := Gradient.new()
+	tread.offsets = PackedFloat32Array([0, .1, .29, .34, .39, .61, .66, .71, .9, 1])
+	var colors := PackedColorArray()
+	for alpha: float in [0, .95, .86, .43, .85, .85, .43, .86, .95, 0]:
+		colors.append(Color(.065, .06, .055, alpha))
+	tread.colors = colors
+	var texture := GradientTexture1D.new()
+	texture.gradient = tread
+	texture.width = 64
+	_rubber.albedo_texture = texture
+	for i in 2:
+		var ribbon := MeshInstance3D.new()
+		var mesh := ImmediateMesh.new()
+		_ribbons.append(mesh)
+		ribbon.mesh = mesh
+		ribbon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_skid_root.add_child(ribbon)
 	call_deferred("_attach_skid_root")
 
 	_tire_smoke_gpu = _create_gpu_billboard_emitter(
 		"TireSmokeGPU",
 		Color(0.78, 0.81, 0.83, 0.34),
-		72,
-		0.88,
-		Vector3(0.70, 0.03, 0.12),
+		64,
+		1.14,
+		Vector3(0.085, 0.03, 0.12),
 		Vector3(0.0, 0.88, 0.28),
 		46.0,
 		0.55,
@@ -48,7 +92,10 @@ func _build_effects() -> void:
 		Vector3(0.0, 0.48, 0.0),
 		0.28
 	)
-	_tire_smoke_gpu.position = Vector3(0.0, 0.18, 1.12)
+	_right_smoke = _tire_smoke_gpu.duplicate() as GPUParticles3D
+	_right_smoke.name = "TireSmokeRightGPU"
+	add_child(_right_smoke)
+	_align_smoke()
 
 	_offroad_dust_gpu = _create_gpu_billboard_emitter(
 		"OffroadDustGPU",
@@ -87,25 +134,29 @@ func _build_effects() -> void:
 	)
 	_wet_spray_gpu.position = Vector3(0.0, 0.10, 1.10)
 
+func set_rear_wheels(left: Vector3, right: Vector3) -> void:
+	_rear_wheel_local_positions.assign([left, right])
+	_align_smoke()
+
+func _align_smoke() -> void:
+	for i in 2:
+		var wheel := _rear_wheel_local_positions[i]
+		var emitter := _tire_smoke_gpu if i == 0 else _right_smoke
+		emitter.position = Vector3(wheel.x, 0.115, wheel.z + 0.08)
+
 func _update_effects(delta: float) -> void:
 	_update_engine_smoke(delta)
-	_skid_timer = maxf(0.0, _skid_timer - delta)
 	_smoke_timer = maxf(0.0, _smoke_timer - delta)
 	_dust_timer = maxf(0.0, _dust_timer - delta)
 
-	var braking_skid := state.brake_input > 0.78 and state.speed_kmh > 55.0
-	var should_skid := state.speed_kmh > 28.0 and (state.drift_intensity > 0.16 or braking_skid)
-	var smoke_active := state.speed_kmh > 34.0 and (state.drift_intensity > 0.22 or braking_skid)
+	var slip := tire_slip(state)
+	var smoke_active := slip > 0.24 and wetness < 0.8
 	var offroad_active := state.is_offroad and state.speed_kmh > 16.0
 	var speed_fx := clampf(state.speed_kmh / 120.0, 0.0, 1.0)
 
 	if _tire_smoke_gpu:
 		_tire_smoke_gpu.emitting = smoke_active
-		_tire_smoke_gpu.amount_ratio = clampf(
-			maxf(state.drift_intensity, 0.48 if braking_skid else 0.0),
-			0.18 if smoke_active else 0.0,
-			1.0
-		) if smoke_active else 0.0
+		_tire_smoke_gpu.amount_ratio = slip if smoke_active else 0.0
 
 	if _offroad_dust_gpu:
 		_offroad_dust_gpu.emitting = offroad_active
@@ -126,20 +177,23 @@ func _update_effects(delta: float) -> void:
 
 	if _tire_smoke_gpu and wetness > 0.0:
 		_tire_smoke_gpu.amount_ratio *= 1.0 - wetness * 0.72
+	_right_smoke.amount_ratio = _tire_smoke_gpu.amount_ratio
+	_right_smoke.emitting = smoke_active
 	if _offroad_dust_gpu and wetness > 0.0:
 		_offroad_dust_gpu.amount_ratio *= 1.0 - wetness * 0.82
 
-	if should_skid and _skid_timer <= 0.0:
-		_spawn_skid_marks(clampf(maxf(state.drift_intensity, 0.42 if braking_skid else 0.0), 0.18, 1.0))
-		_skid_timer = lerpf(0.075, 0.035, state.drift_intensity)
+	if slip > 0.09:
+		_spawn_skid_marks((0.16 + slip * 0.72) * (1.0 - wetness * 0.76))
+	else:
+		_drawing = false
 
 	# CPU puffs remain only as occasional larger volume accents; the continuous
 	# trail now comes from the GPU emitters above.
-	if state.drift_intensity > 0.58 and state.speed_kmh > 42.0 and _smoke_timer <= 0.0:
-		_spawn_smoke_puff(state.drift_intensity)
-		_smoke_timer = lerpf(0.22, 0.12, state.drift_intensity)
+	if smoke_active and wetness < 0.35 and slip > 0.58 and state.speed_kmh > 42.0 and _smoke_timer <= 0.0:
+		_spawn_smoke_puff(slip)
+		_smoke_timer = lerpf(0.18, 0.085, slip)
 
-	if offroad_active and state.speed_kmh > 42.0 and _dust_timer <= 0.0:
+	if offroad_active and wetness < 0.45 and state.speed_kmh > 42.0 and _dust_timer <= 0.0:
 		_spawn_dust_puff(clampf(state.speed_kmh / 105.0, 0.28, 1.0))
 		_dust_timer = lerpf(0.20, 0.10, speed_fx)
 
@@ -168,41 +222,72 @@ func _update_engine_smoke(delta: float) -> void:
 			0.14 + steam * 0.08, lerpf(0.7, 1.2, steam), lerpf(2.0, 3.0, steam), 0.9)
 		_engine_smoke_timer = lerpf(0.24, 0.10, steam)
 
+static func tire_slip(car: VehicleState) -> float:
+	if car.is_offroad:
+		return 0.0
+	var lockup := smoothstep(0.55, 1.0, car.brake_input) * smoothstep(22.0, 88.0, car.speed_kmh)
+	return maxf(lockup, smoothstep(0.08, 0.88, car.drift_intensity) * smoothstep(9.0, 36.0, car.speed_kmh))
+
 func _spawn_skid_marks(intensity: float) -> void:
-	if _skid_root == null or not _skid_root.is_inside_tree():
-		return
+	var left := to_global(_rear_wheel_local_positions[0])
+	if _drawing:
+		var travel := left - (_edges[-1][0] + _edges[-1][1]) * 0.5
+		var distance := Vector2(travel.x, travel.z).length()
+		if distance < 0.32:
+			return
+		_drawing = distance < 3.5 and absf(travel.y) < 1.5
+	var edges := PackedVector3Array()
+	for wheel in _rear_wheel_local_positions:
+		for side: float in [-0.125, 0.125]:
+			var point := to_global(wheel + Vector3.RIGHT * side)
+			if track and track.contains_surface_corridor(point, 0.2):
+				point.y = track.get_drivable_surface_height(point)
+			else:
+				point.y = TerrainProfile.height_at(point.x, point.z)
+			edges.append(point + Vector3.UP * 0.022)
+	# Un corte vacío separa frenadas y evita unir el coche con su reaparición.
+	if not _drawing and not _edges.is_empty():
+		_append_edges(PackedVector3Array(), 0.0)
+	_append_edges(edges, intensity if _drawing else 0.0)
+	_drawing = true
+	_redraw()
 
-	for local_position in _rear_wheel_local_positions:
-		var marker := MeshInstance3D.new()
-		var mesh := BoxMesh.new()
-		var mark_length := clampf(absf(state.longitudinal_speed) * 0.045, 0.30, 1.15)
-		mesh.size = Vector3(0.18, 0.014, mark_length)
-		marker.mesh = mesh
+func _append_edges(edges: PackedVector3Array, ink: float) -> void:
+	_edges.append(edges)
+	_ink.append(ink)
+	_times.append(_clock)
 
-		var material := StandardMaterial3D.new()
-		material.albedo_color = Color(0.025, 0.025, 0.028, lerpf(0.32, 0.78, intensity))
-		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		material.roughness = 1.0
-		marker.material_override = material
-
-		var world_position := to_global(local_position)
-		var mark_height := TerrainProfile.height_at(world_position.x, world_position.z)
-		if track != null and track.contains_surface_corridor(world_position, 0.2):
-			mark_height = track.get_drivable_surface_height(world_position)
-
-		_skid_root.add_child(marker)
-		marker.global_position = Vector3(world_position.x, mark_height + 0.025, world_position.z)
-		var planar_velocity := state.planar_velocity
-		var mark_yaw := global_rotation.y
-		if planar_velocity.length_squared() > 0.5:
-			mark_yaw = atan2(-planar_velocity.x, -planar_velocity.z)
-		marker.global_rotation = Vector3(0.0, mark_yaw, 0.0)
-		_skid_marks.append(marker)
-
-	while _skid_marks.size() > 260:
-		var oldest: Node3D = _skid_marks.pop_front()
-		if is_instance_valid(oldest):
-			oldest.queue_free()
+func _redraw() -> void:
+	_refresh = _clock + 0.12
+	while not _times.is_empty() and (_times.size() > MAX_SEGMENTS or _clock - _times[0] >= 22.0):
+		_times.pop_front()
+		_edges.pop_front()
+		_ink.pop_front()
+	if _edges.is_empty():
+		_drawing = false
+	for wheel in 2:
+		var mesh := _ribbons[wheel]
+		mesh.clear_surfaces()
+		var drawing := false
+		for i in _edges.size():
+			if _edges[i].is_empty():
+				if drawing:
+					mesh.surface_end()
+					drawing = false
+				continue
+			if not drawing:
+				if i + 1 == _edges.size() or _edges[i + 1].is_empty():
+					continue
+				mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP, _rubber)
+				drawing = true
+			var alpha := _ink[i] * (1.0 - smoothstep(16.0, 22.0, _clock - _times[i]))
+			for side in 2:
+				mesh.surface_set_color(Color(1, 1, 1, alpha))
+				mesh.surface_set_normal(Vector3.UP)
+				mesh.surface_set_uv(Vector2(float(side), 0.5))
+				mesh.surface_add_vertex(_edges[i][wheel * 2 + side])
+		if drawing:
+			mesh.surface_end()
 
 func _spawn_smoke_puff(intensity: float) -> void:
 	var scene := get_tree().current_scene
@@ -210,13 +295,13 @@ func _spawn_smoke_puff(intensity: float) -> void:
 		return
 
 	for local_position in _rear_wheel_local_positions:
-		var world_position := to_global(local_position + Vector3(0.0, 0.04, 0.12))
+		var world_position := to_global(Vector3(local_position.x, 0.15, local_position.z + 0.12))
 		var lateral_bias := clampf(state.lateral_speed_body * 0.035, -0.55, 0.55)
 		world_position += global_transform.basis.x.normalized() * lateral_bias
 		_spawn_transient_puff(
 			scene,
 			world_position,
-			Color(0.82, 0.84, 0.85, 0.15 + intensity * 0.22),
+			Color(0.82, 0.84, 0.85, 0.085 + intensity * 0.12),
 			0.16 + intensity * 0.12,
 			lerpf(0.72, 1.05, intensity),
 			lerpf(2.0, 3.3, intensity),
@@ -229,7 +314,7 @@ func _spawn_dust_puff(intensity: float) -> void:
 		return
 
 	for local_position in _rear_wheel_local_positions:
-		var world_position := to_global(local_position + Vector3(0.0, 0.02, 0.15))
+		var world_position := to_global(Vector3(local_position.x, 0.12, local_position.z + 0.15))
 		var dust_color := Color(0.49, 0.40, 0.28, 0.18 + intensity * 0.24)
 		_spawn_transient_puff(
 			scene,
@@ -251,18 +336,13 @@ func _spawn_transient_puff(
 	lifetime: float
 ) -> void:
 	var puff := MeshInstance3D.new()
-	var sphere := SphereMesh.new()
-	sphere.radius = base_radius
-	sphere.height = base_radius * 2.0
-	sphere.radial_segments = 8
-	sphere.rings = 5
-	puff.mesh = sphere
-
-	var material := StandardMaterial3D.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE * base_radius * 3.6
+	puff.mesh = quad
+	puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var material := _cloud_material()
 	material.albedo_color = color
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.uv1_scale.x = -1.0 if randf() < 0.5 else 1.0
 	puff.material_override = material
 
 	scene.add_child(puff)
@@ -274,18 +354,19 @@ func _spawn_transient_puff(
 		cos(phase * 5.0) * 0.24
 	)
 
-	var tween := create_tween()
+	var tween := puff.create_tween()
 	tween.set_parallel(true)
-	tween.tween_property(puff, "scale", Vector3.ONE * end_scale, lifetime)
+	tween.tween_property(puff, "scale", Vector3.ONE * end_scale, lifetime).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tween.tween_property(puff, "global_position", world_position + side_drift, lifetime)
 	tween.tween_property(material, "albedo_color:a", 0.0, lifetime)
 	tween.chain().tween_callback(puff.queue_free)
 
 func spawn_sparks(strength: float) -> void:
 	var world := get_tree().current_scene
-	if world == null:
+	if world == null or _spark_delay > 0.0:
 		return
 
+	_spark_delay = 0.12
 	var particles := GPUParticles3D.new()
 	particles.name = "ImpactSparksGPU"
 	particles.amount = int(lerpf(14.0, 34.0, strength))
@@ -309,18 +390,20 @@ func spawn_sparks(strength: float) -> void:
 
 	var gradient := Gradient.new()
 	gradient.set_color(0, Color("#fff3a3"))
-	gradient.add_point(0.34, Color("#ffb13b"))
 	gradient.set_color(1, Color(1.0, 0.22, 0.02, 0.0))
+	gradient.add_point(0.34, Color("#ffb13b"))
 	var color_texture := GradientTexture1D.new()
 	color_texture.gradient = gradient
 	process.color_ramp = color_texture
 	particles.process_material = process
 
 	var spark_mesh := BoxMesh.new()
-	spark_mesh.size = Vector3(0.026, 0.026, 0.16 + strength * 0.12)
+	particles.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Y_TO_VELOCITY
+	spark_mesh.size = Vector3(0.018, 0.06 + strength * 0.16, 0.018)
 	var spark_material := StandardMaterial3D.new()
 	spark_material.albedo_color = Color.WHITE
 	spark_material.vertex_color_use_as_albedo = true
+	spark_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	spark_material.emission_enabled = true
 	spark_material.emission = Color("#ff9d32")
 	spark_material.emission_energy_multiplier = 3.8
@@ -329,7 +412,11 @@ func spawn_sparks(strength: float) -> void:
 	particles.draw_pass_1 = spark_mesh
 
 	world.add_child(particles)
-	particles.global_position = global_position + Vector3.UP * 0.30
+	# El contrato da intensidad sin punto de contacto. Estimar el extremo que avanza.
+	var leading := Vector3(signf(state.lateral_speed_body) * 0.91, 0.34, 0.0)
+	if absf(state.longitudinal_speed) >= absf(state.lateral_speed_body):
+		leading = Vector3(0.0, 0.34, 1.84 if state.longitudinal_speed < 0.0 else -1.84)
+	particles.global_position = to_global(leading)
 	particles.finished.connect(particles.queue_free)
 	particles.emitting = true
 	particles.restart()
@@ -372,29 +459,63 @@ func _create_gpu_billboard_emitter(
 
 	var gradient := Gradient.new()
 	gradient.set_color(0, Color(base_color.r, base_color.g, base_color.b, 0.0))
+	gradient.set_color(1, Color(base_color.r, base_color.g, base_color.b, 0.0))
 	gradient.add_point(0.10, base_color)
 	gradient.add_point(0.56, Color(base_color.r, base_color.g, base_color.b, base_color.a * 0.68))
-	gradient.set_color(1, Color(base_color.r, base_color.g, base_color.b, 0.0))
 	var gradient_texture := GradientTexture1D.new()
 	gradient_texture.gradient = gradient
 	process.color_ramp = gradient_texture
 	particles.process_material = process
 
-	var puff_mesh := SphereMesh.new()
-	puff_mesh.radius = quad_size * 0.50
-	puff_mesh.height = quad_size
-	puff_mesh.radial_segments = 8
-	puff_mesh.rings = 4
-	var draw_material := StandardMaterial3D.new()
-	draw_material.albedo_color = Color(1.0, 1.0, 1.0, clampf(base_color.a * 0.45, 0.08, 0.22))
+	process.angle_min = -180.0
+	process.angle_max = 180.0
+	process.angular_velocity_min = -55.0
+	process.angular_velocity_max = 55.0
+	var growth := Curve.new()
+	growth.add_point(Vector2(0.0, 0.23))
+	growth.add_point(Vector2(0.45, 0.74))
+	growth.add_point(Vector2(1.0, 1.0))
+	var scale_texture := CurveTexture.new()
+	scale_texture.curve = growth
+	process.scale_curve = scale_texture
+	var puff_mesh := QuadMesh.new()
+	puff_mesh.size = Vector2.ONE * quad_size * 5.6
+	var draw_material := _cloud_material()
+	draw_material.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	draw_material.vertex_color_use_as_albedo = true
-	draw_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	draw_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	draw_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	puff_mesh.material = draw_material
+	particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	particles.visibility_aabb = AABB(Vector3(-45, -3, -65), Vector3(90, 14, 130))
 	particles.draw_pass_1 = puff_mesh
 	add_child(particles)
 	return particles
+
+# Una textura compartida por todos los coches. La envolvente radial oculta el borde del plano.
+static func _cloud_material() -> StandardMaterial3D:
+	if _cloud_texture == null:
+		var noise := FastNoiseLite.new()
+		noise.seed = 943
+		noise.frequency = 0.046
+		noise.fractal_octaves = 5
+		var image := Image.create(128, 128, false, Image.FORMAT_RGBA8)
+		for y in 128:
+			for x in 128:
+				var radius := Vector2(x - 63.5, y - 63.5).length() / 63.5
+				var turbulence := noise.get_noise_2d(x, y)
+				var alpha := (1.0 - smoothstep(0.05, 1.0, radius)) * clampf(0.64 + turbulence * 0.85, 0.04, 1.0)
+				image.set_pixel(x, y, Color(1, 1, 1, alpha))
+		image.generate_mipmaps()
+		_cloud_texture = ImageTexture.create_from_image(image)
+	var material := StandardMaterial3D.new()
+	material.albedo_texture = _cloud_texture
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	material.billboard_keep_scale = true
+	material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	material.proximity_fade_enabled = true
+	material.proximity_fade_distance = 0.42
+	return material
 
 func _create_gpu_debris_emitter() -> GPUParticles3D:
 	var particles := GPUParticles3D.new()

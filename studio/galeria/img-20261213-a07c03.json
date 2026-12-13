@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "id": "img-20261213-a07c03",
+  "titulo": "Valle Andino · Carga B · Perfil de elevación",
+  "descripcion": "Propuesta de interfaz al 68 % de carga con arte generado.",
+  "archivo": "studio/galeria/media/2026/valle-carga-2.png",
+  "fecha": "2026-12-13",
+  "herramienta": "ChatGPT / generación de imágenes y Godot 4.7.2",
+  "tipo": "concepto",
+  "categoria": "Interfaz",
+  "etiquetas": [
+    "valle-andino",
+    "carga",
+    "gt-07"
+  ],
+  "proyecto": "CircuitRally",
+  "estado": "En revisión",
+  "procedencia": "Diseño original para Circuit Rally",
+  "licencia": "Resultado sujeto a https://openai.com/policies/terms-of-use/ y derechos de terceros."
+}

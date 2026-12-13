@@ -50,8 +50,9 @@ static func create(rally_route: RallyRoute) -> RallyTerrainTiles3D:
 	tiles.range_noise.frequency = 0.00065
 	tiles.range_noise.fractal_octaves = 4
 	tiles.ridge_noise.seed = rally_route.data.world_seed+251
-	tiles.ridge_noise.frequency = 0.0018
-	tiles.ridge_noise.fractal_octaves = 4
+	# La malla lejana tiene un vértice cada 64-128 m: más detalle haría agujas.
+	tiles.ridge_noise.frequency = 0.0011
+	tiles.ridge_noise.fractal_octaves = 2
 	tiles.ridge_noise.fractal_type = FastNoiseLite.FRACTAL_RIDGED
 	tiles._layout()
 	return tiles
@@ -160,7 +161,7 @@ func mesh_height(x: float, z: float, drop: float) -> float:
 			blend_far*=smoothstep(-25.0,-1.0,h-float(s.natural))
 			var mass := smoothstep(-0.22,0.54,range_noise.get_noise_2d(x,z))
 			var ridge := clampf((ridge_noise.get_noise_2d(x,z)+1.0)*0.5,0.0,1.0)
-			h += blend_far*(mass*mass*345.0 + mass*ridge*ridge*245.0)
+			h += blend_far*(mass*mass*330.0 + mass*ridge*ridge*150.0)
 	return h
 
 ## Rejilla de alturas de un parche cuadrado con un anillo extra para las normales.

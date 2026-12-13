@@ -16,7 +16,7 @@ static func clear() -> void:
 static func warm_up() -> void:
 	for name in ["asphalt", "cobblestone", "gravel"]:
 		surface(name)
-	shoulder(); terrain(); water(); concrete(); tunnel_light()
+	shoulder(); terrain(); verge(); water(); concrete(); tunnel_light()
 	line("white"); line("yellow")
 
 ## Material de cada superficie de la calzada (RallyRouteData.surfaces).
@@ -35,10 +35,21 @@ static func _rally_asphalt() -> Material:
 	return mat
 
 static func shoulder() -> Material:
-	return _cached("shoulder", _gravel)
+	return _cached("shoulder", func() -> Material:
+		var mat := _gravel() as ShaderMaterial
+		mat.set_shader_parameter("edge_blend", 1.0)
+		return mat)
 
 static func terrain() -> Material:
 	return _cached("terrain", _terrain)
+
+## La misma hierba del terreno, con una franja de tierra junto al arcén.
+## La malla da en UV.x los metros desde el borde del arcén.
+static func verge() -> Material:
+	return _cached("verge", func() -> Material:
+		var mat := _terrain() as ShaderMaterial
+		mat.set_shader_parameter("verge", 1.0)
+		return mat)
 
 static func water() -> Material:
 	return _cached("water", _water)
@@ -64,7 +75,8 @@ static func _cached(key: String, factory: Callable) -> Material:
 
 const _NOISE := """
 float hash21(vec2 p) {
-	p = fract(p * vec2(123.34, 456.21));
+	// Lejos del origen el producto pierde precisión y el ruido forma rayas.
+	p = fract(mod(p, 289.0) * vec2(123.34, 456.21));
 	p += dot(p, p + 45.32);
 	return fract(p.x * p.y);
 }
@@ -122,6 +134,8 @@ static func _gravel() -> Material:
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 uniform float wetness : hint_range(0.0, 1.0) = 0.0;
+uniform float edge_blend = 0.0;
+uniform float base_altitude = 1450.0;
 varying vec3 world_pos;
 //NOISE
 void vertex() {
@@ -135,7 +149,14 @@ void fragment() {
 	float patches = fbm(p * 0.35);
 	vec3 base = mix(vec3(0.085, 0.075, 0.062), vec3(0.15, 0.135, 0.11), patches);
 	base *= 0.82 + grain * 0.14 + noise2(p*1.7)*0.19;
-	base = mix(base, vec3(0.22, 0.21, 0.19), stones * 0.75 * fade);
+	base = mix(base, vec3(0.22, 0.21, 0.19), stones * 0.16 * fade);
+	// Metros fuera del borde del asfalto (calzada de unos 9 m).
+	float out_m = max(0.0, abs(UV.x - 0.5) - 0.5) * 9.0;
+	float ragged = out_m + (noise2(p * 1.3) - 0.5) * 0.9 + (noise2(p * 0.17) - 0.5) * 0.8;
+	float weeds = smoothstep(0.62, 1.05, ragged) * edge_blend;
+	float alt = smoothstep(2050.0, 2250.0, world_pos.y + base_altitude);
+	weeds *= smoothstep(0.25, 0.6, noise2(p * 0.45 + 9.0)) * 0.9;
+	base = mix(base, mix(vec3(0.070, 0.095, 0.030), vec3(0.17, 0.145, 0.060), alt) * (0.7 + noise2(p * 7.0) * 0.6 * fade + 0.3 * (1.0 - fade)), weeds);
 	ALBEDO = base * mix(1.0, 0.62, wetness);
 	ROUGHNESS = mix(0.96, 0.4, wetness);
 }
@@ -149,13 +170,14 @@ shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 uniform vec4 grass_low : source_color = vec4(0.14, 0.27, 0.17, 1.0);
 uniform vec4 grass_mid : source_color = vec4(0.33, 0.42, 0.19, 1.0);
-uniform vec4 paramo : source_color = vec4(0.49, 0.46, 0.28, 1.0);
+uniform vec4 paramo : source_color = vec4(0.66, 0.52, 0.24, 1.0);
 uniform vec4 earth : source_color = vec4(0.31, 0.25, 0.18, 1.0);
 uniform vec4 rock : source_color = vec4(0.36, 0.35, 0.33, 1.0);
 uniform float base_altitude = 1450.0;
 uniform float paramo_start = 2050.0;
 uniform float paramo_full = 2250.0;
 uniform float wetness : hint_range(0.0, 1.0) = 0.0;
+uniform float verge = 0.0;
 varying vec3 world_pos;
 varying vec3 world_normal;
 //NOISE
@@ -183,7 +205,10 @@ void fragment() {
 	// Pendiente de la cara real (no la normal suavizada): los muros de los taludes
 	// son roca aunque sus vértices compartan normal con la parte llana.
 	vec3 face = normalize(cross(dFdy(world_pos), dFdx(world_pos)));
-	float slope = 1.0 - clamp(max(abs(face.y) * 0.6 + world_normal.y * 0.4, 0.0), 0.0, 1.0);
+	// La cara solo manda en los muros; en el resto se usa la normal suavizada para
+	// que no se dibujen los triángulos de la malla.
+	float wall = 1.0 - smoothstep(0.35, 0.6, abs(face.y));
+	float slope = 1.0 - clamp(mix(world_normal.y, abs(face.y), wall), 0.0, 1.0);
 	float to_earth = smoothstep(0.24, 0.49, slope + (mid - 0.5) * 0.12);
 	// Eroded banks: break up triangulated slope boundaries with exposed strata.
 	float exposure = slope + (mid-0.5)*0.35 + (ground_patch-0.5)*0.26;
@@ -200,9 +225,41 @@ void fragment() {
 	grass *= mix(vec3(0.55,0.69,0.75),vec3(1.09,1.04,0.96),smoothstep(0.25,0.66,large));
 	vec3 base = mix(grass, earth.rgb * (0.48 + stone * 0.78), to_earth);
 	base = mix(base, cliff, to_rock);
+	// Taludes: regueros de erosión que bajan por la pendiente, estratos, calvas de
+	// tierra y matas, todo deformado para que no se repita.
+	float bank = smoothstep(0.07, 0.24, slope) * (1.0 - to_rock * 0.7);
+	float warp = fbm(p * 0.11);
+	float along = world_pos.x * 0.83 + world_pos.z * 0.56 + warp * 7.0;
+	float gully = smoothstep(0.54, 0.80, noise2(vec2(along * 0.75, world_pos.y * 0.12)));
+	float scar = smoothstep(0.52, 0.70, fbm(vec2(along * 0.16, world_pos.y * 0.45 + warp * 2.0)));
+	float tuft = noise2(p * 2.6 + vec2(world_pos.y * 2.1));
+	float bed = noise2(vec2(along * 0.05, world_pos.y * 2.2 + warp * 3.0));
+	vec3 soil = mix(earth.rgb * vec3(1.12, 0.92, 0.72), earth.rgb * vec3(0.62, 0.60, 0.58), bed);
+	soil = mix(soil, paramo.rgb * 0.55, alt * 0.5);
+	base = mix(base, soil, bank * max(scar * 0.62, gully * 0.35));
+	base *= 1.0 + bank * (tuft - 0.5) * 0.55 * grain_fade;
+	// Cuneta: tierra suelta junto al arcén, con el borde mordido por la hierba.
+	if (verge > 0.5) {
+		float reach = UV.x + (fbm(p * 0.55) - 0.5) * 2.4 + (noise2(p * 3.1) - 0.5) * 0.5 * grain_fade;
+		float dirt = 1.0 - smoothstep(0.45, 1.15, reach);
+		vec3 loose = mix(vec3(0.075, 0.062, 0.045), vec3(0.16, 0.135, 0.095), noise2(p * 0.8));
+		loose *= 0.85 + noise2(p * 11.0) * 0.3 * grain_fade;
+		base = mix(base, loose, dirt);
+		base *= 1.0 - 0.28 * exp(-pow((reach - 1.55) * 1.8, 2.0));
+	}
 	// Warm ridges and cool hollows under broad cloud shadows.
 	float cloud = smoothstep(0.27,0.70,noise2(p*0.0021+4.1-vec2(0.0082,0.0057)*TIME));
 	base *= mix(vec3(0.66,0.76,0.86),vec3(1.04,1.02,0.96),cloud);
+	// A lo lejos: manchas de bosque y barrancos grandes para dar volumen, y un
+	// velo azulado que separa las cordilleras entre sí.
+	float far = smoothstep(350.0, 1400.0, length(VERTEX));
+	if (far > 0.0) {
+		float ravine = fbm(vec2(p.x + p.y * 0.35, p.y - world_pos.y * 2.2) * 0.0085);
+		float forest = smoothstep(0.42, 0.62, fbm(p * 0.0045 + vec2(world_pos.y * 0.006))) * (1.0 - alt * 0.7);
+		base = mix(base, base * vec3(0.42, 0.55, 0.52), forest * far);
+		base *= mix(1.0, 0.55 + ravine * 0.9, far);
+		base = mix(base, vec3(0.085, 0.145, 0.22), smoothstep(1400.0, 5000.0, length(VERTEX)) * 0.4);
+	}
 	ALBEDO = base * mix(1.0, 0.7, wetness);
 	ROUGHNESS = mix(mix(0.92, 0.72+stone*0.21, to_rock), 0.45, wetness);
 }
@@ -262,7 +319,7 @@ void fragment() {
 	float fade = 1.0-smoothstep(0.025,0.12,length(fwidth(metres)));
 	float age = noise2(metres*1.8);
 	float chips = smoothstep(0.60,0.89,noise2(metres*19.0)+0.25*age);
-	float wear = 0.06+0.15*age+0.58*chips*fade;
+	float wear = 0.05+0.10*age+0.08*chips*fade;
 	ALBEDO = mix(pigment.rgb,vec3(0.025,0.027,0.030),wear);
 	ROUGHNESS = 0.59+0.32*wear;
 }
