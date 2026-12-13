@@ -32,14 +32,17 @@ float fbm(vec2 p){return 0.52*n(p)+0.26*n(p*2.03)+0.13*n(p*4.07)+0.065*n(p*8.13)
 void sky(){
 	vec3 v=EYEDIR;
 	float h=max(v.y,0.0);
-	vec3 base=mix(horizon.rgb,zenith.rgb,smoothstep(0.0,0.64,h));
+	vec3 base=mix(horizon.rgb,zenith.rgb,smoothstep(0.0,0.38,h));
 	vec2 p=v.xz/(h+0.18)*2.1+vec2(4.0,2.0);
 	float q=fbm(p+vec2(fbm(p*0.65),fbm(p*0.65+5.0))*1.9);
 	float a=smoothstep(cloud_cover,cloud_cover+0.16,q)*smoothstep(0.012,0.10,h);
 	float light=clamp(0.62+2.0*(q-fbm(p+vec2(0.12,-0.09))),0.55,1.0);
 	vec3 cloud=mix(vec3(0.50,0.57,0.65),vec3(1.0,0.97,0.90),light);
 	base=mix(base,cloud,a*0.96);
-	COLOR=base;
+	// Reflections below the horizon pick up the valley floor instead of white sky.
+	float ground = smoothstep(0.0, 0.21, -v.y);
+	vec3 earth = mix(vec3(0.11,0.14,0.10),vec3(0.045,0.046,0.05),abs(v.y));
+	COLOR=mix(base,earth,ground);
 }
 """
 	cloud_sky.shader=shader
@@ -51,7 +54,10 @@ void sky(){
 	sun.rotation_degrees = Vector3(-36.0,-54.0,0.0)
 	sun.directional_shadow_max_distance = 180.0
 	sun.shadow_blur = 1.15
-	env.tonemap_exposure = 0.94
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 0.88
+	env.ambient_light_sky_contribution = 0.76
+	env.ambient_light_color = Color("#adc6e1")
 	env.ssao_intensity = 1.65
 	env.ssao_radius = 1.15
 	env.glow_intensity = 0.22
@@ -76,6 +82,10 @@ static func profile_at(data: RallyRouteData,d: float) -> Dictionary:
 	var p := {}
 	for key in a:
 		p[key]=Color(a[key]).lerp(Color(b[key]),t) if a[key] is String else lerpf(float(a[key]),float(b[key]),t)
+	p.cloud_cover = lerpf(0.49,0.36,clampf((float(p.density)-0.00025)/0.00085,0.0,1.0))
+	p.density *= 1.35
+	p.ambient *= 1.12
+	p.contrast -= 0.025
 	return p
 
 func apply(data: RallyRouteData,d: float,weight: float=1.0) -> void:
@@ -87,7 +97,7 @@ func apply(data: RallyRouteData,d: float,weight: float=1.0) -> void:
 	last_profile=p
 	cloud_sky.set_shader_parameter("zenith",p.sky)
 	cloud_sky.set_shader_parameter("horizon",p.horizon)
-	cloud_sky.set_shader_parameter("cloud_cover",lerpf(0.49,0.36,clampf((float(p.density)-0.00025)/0.00085,0.0,1.0)))
+	cloud_sky.set_shader_parameter("cloud_cover",p.cloud_cover)
 	sun.light_color=sun.light_color.lerp(p.sun,weight)
 	sun.light_energy=lerpf(sun.light_energy,p.energy,weight)
 	env.ambient_light_energy=lerpf(env.ambient_light_energy,p.ambient,weight)
@@ -95,4 +105,4 @@ func apply(data: RallyRouteData,d: float,weight: float=1.0) -> void:
 	env.fog_density=lerpf(env.fog_density,p.density,weight)
 	env.adjustment_saturation=lerpf(env.adjustment_saturation,p.saturation,weight)
 	env.adjustment_contrast=lerpf(env.adjustment_contrast,p.contrast,weight)
-	fill.light_energy=0.20
+	fill.light_energy=0.19

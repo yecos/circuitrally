@@ -20,7 +20,9 @@ static func _mesh(paramo: bool) -> Mesh:
 		var w := rng.randf_range(0.024,0.045)
 		var c := Color("#776b35").lerp(Color("#a59a60"),rng.randf()) if paramo else Color("#264719").lerp(Color("#71883c"),rng.randf())
 		for p: Vector3 in [base-n*w,mid+n*w,mid-n*w,base-n*w,base+n*w,mid+n*w,mid-n*w,mid+n*w,tip]:
-			st.set_color(c)
+			# Dark roots and sunlit tips, with vertex colours.
+			var t := clampf(p.y / tip.y, 0.0, 1.0)
+			st.set_color(c.darkened(0.35 * (1.0 - t)).lerp(Color("#c9b965"), 0.14*t*t))
 			st.add_vertex(p)
 	st.generate_normals()
 	var mesh := st.commit()
@@ -50,8 +52,13 @@ static func build(route: RallyRoute,parent: Node3D,index: int) -> int:
 				var cliff := RallyRouteData.FLAG_CLIFF_LEFT if side<0.0 else RallyRouteData.FLAG_CLIFF_RIGHT
 				if flags&cliff:
 					continue
-				for off: float in [1.25,2.05,3.65]:
+				# Shift and thin each bank independently in patches.
+				var density := 0.69 + 0.24*sin(d*0.48 + side*2.1) + 0.07*sin(d*1.2)
+				for off: float in [1.15,1.7,2.55,3.8]:
+					if rng.randf() > density:
+						continue
 					var p: Vector3=f.point
+					p += (f.forward as Vector3) * rng.randf_range(-0.62,0.62)
 					p+=right*side*(float(f.width)*0.5+RallyRoute.SHOULDER+off+rng.randf_range(-0.24,0.24))
 					var sample := route.terrain.sample(p.x,p.z)
 					if bool(sample.road) or bool(sample.on_platform) or float(sample.edge_out)<0.65:
@@ -68,9 +75,9 @@ static func build(route: RallyRoute,parent: Node3D,index: int) -> int:
 					var key := "%d:%d" % [int(int(f.sector)==4),int(d/40.0)]
 					if not groups.has(key):
 						groups[key]=[]
-					var scale := rng.randf_range(0.65,1.35)
+					var scale := rng.randf_range(0.45,1.22)
 					groups[key].append(Transform3D(Basis(Vector3.UP,rng.randf_range(0,TAU)).scaled(Vector3.ONE*scale),p))
-		d+=rng.randf_range(1.6,2.8)
+		d+=rng.randf_range(1.25,2.55)
 	var count := 0
 	for key: String in groups:
 		var mm := MultiMesh.new()

@@ -71,6 +71,7 @@ func _ready() -> void:
 	# The GT candidate already has baked headlights/taillights. Hide the
 	# temporary floating rectangular light markers for this daytime art test.
 	if presenter._visual.has_meta("gt_art_candidate"):
+		_finish_body(presenter._visual)
 		for marker in presenter._visual_detail_rig.get_children():
 			if marker is MeshInstance3D:
 				marker.hide()
@@ -96,9 +97,9 @@ func _ready() -> void:
 
 func _apply_camera() -> void:
 	# B: centered chase composition, closer to the art references; A remains original.
-	camera.height = 3.0 if centered else 6.8
-	camera.follow_distance = 5.8 if centered else 10.6
-	camera.look_ahead = 5.8 if centered else 9.8
+	camera.height = 2.75 if centered else 6.8
+	camera.follow_distance = 6.35 if centered else 10.6
+	camera.look_ahead = 4.65 if centered else 9.8
 	camera.base_fov = 47.0 if centered else 46.5
 	camera.drift_follow_gain = 0.025 if centered else 0.075
 	camera.drift_follow_limit = 0.35 if centered else 1.05
@@ -778,3 +779,23 @@ func _decorate_safety(parent: Node3D, idx: int) -> void:
 		instances += transforms.size()
 	safety_counts[idx] = {"colliders":total,"instances":instances}
 	print("VALLE_PROTECTION ",idx," colliders=",total," models=",instances)
+
+# Keep the authored PBR maps. Only large shell panels receive a clear top coat.
+func _finish_body(car: Node3D) -> void:
+	var coated := 0
+	for child in car.find_children("*", "MeshInstance3D", true, false):
+		var part := child as MeshInstance3D
+		var size := part.get_aabb().size
+		if size.max_axis_index() == Vector3.AXIS_Y or maxf(size.x, size.z) < 2.2:
+			continue
+		for i in range(part.mesh.get_surface_count()):
+			var source := part.get_active_material(i) as StandardMaterial3D
+			if source == null or source.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+				continue
+			var paint := source.duplicate() as StandardMaterial3D
+			paint.clearcoat_enabled = true
+			paint.clearcoat = 0.52
+			paint.clearcoat_roughness = 0.21
+			part.set_surface_override_material(i, paint)
+			coated += 1
+	print("VALLE_CLEARCOAT panels=", coated)
