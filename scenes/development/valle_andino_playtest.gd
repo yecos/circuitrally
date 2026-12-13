@@ -75,6 +75,8 @@ func _ready() -> void:
 	_spawn_rivals()
 	_build_hud()
 	print("VALLE_PLAYTEST_READY length=", route.stage_length(), " segments=", world.segment_count())
+	# Marca que tools/ci/check_build.sh espera de la escena principal.
+	print("HGE_GODOT_RUNTIME_READY")
 	if smoke:
 		call_deferred("_smoke")
 
