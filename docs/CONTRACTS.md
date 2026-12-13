@@ -10,6 +10,7 @@ Para añadir un campo: issue de integración, campo con tipo y unidad, valor pub
 | Campo | Tipo | Unidad o rango |
 | --- | --- | --- |
 | `active` | bool | Falso si el coche no se está simulando |
+| `ride_height` | float | m, altura del origen del coche sobre la superficie que pisa. El presentador baja el modelo esta distancia. 0 por defecto (Art Studio) |
 | `speed_kmh` | float | km/h, sin signo |
 | `longitudinal_speed` | float | m/s, positivo hacia delante |
 | `lateral_speed_body` | float | m/s, positivo hacia la derecha |

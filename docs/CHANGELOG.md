@@ -6,7 +6,9 @@
 - El coche avanzaba a tirones en monitores de más de 60 Hz: la física va a 60 Hz y la cámara lo seguía en cada fotograma. Se activa la interpolación de física, la cámara sigue la posición interpolada y el coche la reinicia al teletransportarse y durante la repetición. La simulación no cambia (huella `sim` idéntica).
 - Cada reconstrucción de la pista dejaba en memoria los árboles rechazados por falta de espacio. Era la causa de los fallos de CI al cerrar Godot.
 - Editar la pista de noche ya no devuelve los focos a su intensidad inicial.
-- Cerrar la ventana del juego ya no deja generadores de sonido sin liberar: se espera 0,1 s a que el servidor de audio los suelte antes de salir.
+- Cerrar la ventana del juego ya no deja generadores de sonido sin liberar: se espera a que el servidor de audio los suelte antes de salir.
+- Art Studio y las pruebas que crean sonido también esperan antes de salir. La espera es común (`CleanExit`, 0,25 s). En Linux, 0,05 s no siempre bastaba y 0,1 s sí; se deja margen para la CI de Windows.
+- Los coches ya no se dibujan 0,48 m por encima de la calzada: `VehicleState.ride_height` dice al presentador cuánto bajar el modelo. Ocurría desde la v7.2 en todas las pistas.
 
 ### Cambiado
 - Derrape más fluido con teclado (jugador y rivales). Nueva asistencia de derrape: con gas y ya derrapando, el ángulo se acerca de forma progresiva al que pide el volante (de 10° contravolanteando a 28° girando hacia la curva) y se apaga al soltar el gas. El tope de ángulo y el límite de giro dejan de actuar en seco. Valores anterior → nuevo: `stability_assist` 0.36 → 0.24, `max_controlled_slip_deg` 25 → 32, nuevos `drift_assist_strength` 0 → 5, `slip_limit_softness` 0 → 0.35, `yaw_cap_smoothing` 0 → 14 (con 0 se recupera el comportamiento anterior). Medido sosteniendo un derrape a 75 km/h con el teclado: oscilación del ángulo ±1,1° (antes ±8,1°), brusquedad del giro 14 °/s² (antes 34), ángulo medio 21,2° (antes 12,4°), entra en 0,98 s (antes 1,13 s). Sin cambios en estabilidad: curva a fondo a 90 km/h 27,0° sin trompo (antes 26,9°) y volantazo a 120 km/h estable en 0,72 s.
