@@ -6,6 +6,7 @@
 - Editar la pista de noche ya no devuelve los focos a su intensidad inicial.
 - Cerrar la ventana del juego ya no deja generadores de sonido sin liberar: se espera a que el servidor de audio los suelte antes de salir.
 - Art Studio y las pruebas que crean sonido también esperan antes de salir. La espera es común (`CleanExit`, 0,25 s). En Linux, 0,05 s no siempre bastaba y 0,1 s sí; se deja margen para la CI de Windows.
+- Cambiar de librea o de escenario en Art Studio ya no deja a veces colgado Godot al cerrar: el coche anterior se borra al final del fotograma en lugar de al instante (`art_studio_smoke` se colgaba en 3 de cada 10 ejecuciones; 0 de 40 después).
 
 ### Cambiado
 - El código se divide en `presentation/`, `gameplay/` y `core/`. La simulación, el contenido del mundo y la imagen no cambian: ver las huellas en los PR.
