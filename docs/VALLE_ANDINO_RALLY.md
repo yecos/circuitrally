@@ -271,11 +271,15 @@ var world := RallyWorld3D.attach(route)
 world.build_base()                       # pantalla de carga, ~4,5 s
 var streamer := RallyStreamer.new()
 add_child(streamer)
-streamer.setup(route, [RallyVisualLayer.create(world), capa_de_colisiones])
+streamer.setup(route)
+streamer.add_layer(RallyVisualLayer.create(world))
+streamer.add_layer(capa_de_colisiones)
 streamer.focus.append(coche_del_jugador)
 streamer.rivals.append_array(coches_rivales)
 streamer.load_now()                      # la ventana inicial, bloqueando
 ```
+
+Usa `add_layer()`. Una variable local `Array[SegmentStreamLayer]` en el script que llama hace que Godot 4.7 deje los scripts vivos al salir (`resources still in use at exit`, que `test.sh` cuenta como fallo), aunque esa línea no se ejecute.
 
 **Ventana.** Por cada jugador se cargan los segmentos desde `behind_segments` (1) por detrás hasta `ahead_segments` (2) por delante, más lo que recorre en `lookahead_seconds` (8 s) a su velocidad, estimada con la distancia recorrida. Las capas con `follows_rivals` añaden el segmento de cada rival y el siguiente. Un segmento se libera cuando queda a más de `keep_margin` (1) segmentos de la ventana; así no se carga y descarga al ir y venir por un borde. La ventana se recalcula cada `update_interval` (0,1 s). Todas las distancias son propiedades exportadas.
 
