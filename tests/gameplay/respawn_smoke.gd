@@ -29,7 +29,7 @@ func _init() -> void:
 		" route_back=", snappedf(route_result.back, 0.1),
 		" start_back=", snappedf(start_result.back, 0.1))
 	world.queue_free()
-	CleanExit.quit(self)
+	quit(0)
 
 ## Saca el coche 25 m de la pista en ratio, girado y en marcha, pulsa X y comprueba dónde queda.
 func _check(world: Node3D, track: TrackSpline, ratio: float) -> Dictionary:
