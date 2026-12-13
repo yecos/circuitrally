@@ -5,6 +5,8 @@ var world: RallyWorld3D
 var player: ArcadeCarController3D
 var camera: RaceCamera3D
 var label: Label
+const ART_PROFILE = preload("res://presentation/tracks/rally/rally_art_profile.gd")
+var art_profile = ART_PROFILE.new()
 var centered := true
 var distance := 5.0
 var built := {}
@@ -27,7 +29,11 @@ var fallback_safety_meshes := {}
 func _ready() -> void:
 	InputActions.register_defaults()
 	smoke = OS.get_cmdline_user_args().has("smoke")
-	add_child(LightingRig3D.new())
+	if DisplayServer.get_name()!="headless":
+		get_viewport().msaa_3d = Viewport.MSAA_4X
+	var rig := LightingRig3D.new()
+	add_child(rig)
+	art_profile.attach(rig)
 	route = RallyRoute.new()
 	add_child(route)
 	world = RallyWorld3D.attach(route)
@@ -59,6 +65,11 @@ func _ready() -> void:
 		call_deferred("_smoke")
 
 func _apply_camera() -> void:
+	# B: centered chase composition, closer to the art references; A remains original.
+	camera.height = 4.8 if centered else 6.8
+	camera.follow_distance = 7.6 if centered else 10.6
+	camera.look_ahead = 6.4 if centered else 9.8
+	camera.base_fov = 50.0 if centered else 46.5
 	camera.drift_follow_gain = 0.025 if centered else 0.075
 	camera.drift_follow_limit = 0.35 if centered else 1.05
 	camera.drift_look_gain = 0.08 if centered else 0.26
@@ -67,6 +78,7 @@ func _apply_camera() -> void:
 
 func _spawn(d: float) -> void:
 	distance = clampf(d, 5.0, route.stage_length()-5.0)
+	art_profile.apply(route.data,distance)
 	_stream(distance)
 	player.global_transform = route.spawn_transform(distance, player.ride_height)
 	player.rotation.x = 0.0
@@ -169,17 +181,20 @@ func _process(delta: float) -> void:
 	if check_time >= 0.2:
 		check_time = 0.0
 		distance = route.distance_at(player.global_position,distance)
+		art_profile.apply(route.data,distance)
 		_stream(distance)
 		if full_art:
 			update_lods()
 	if not smoke:
 		var sector := route.data.sector_at(distance)
-		label.text = "VALLE ANDINO | %s | %.2f / %.2f km | %.0f km/h\nCámara %s • %s | WASD / flechas • ESP freno • SHIFT turbo\nC: cámara A/B   P: piloto auto   F1–F6: sector   R: recuperar   ESC: salir\nArte: %s | protecciones por sector | sin cronometraje oficial" % [sector.name,distance/1000.0,route.stage_length()/1000.0,player.speed_kmh,"B centrada" if centered else "A actual","AUTO" if player.autopilot_enabled else "MANUAL","24 modelos originales" if full_art else "paquete no instalado"]
+		label.text = "VALLE ANDINO | %s | %.2f / %.2f km | %.0f km/h\nCámara %s • %s | WASD / flechas • ESP freno • SHIFT turbo\nC: cámara A/B   P: piloto auto   F1–F6: sector   R: recuperar   H: HUD   ESC: salir\nArte: %s | protecciones por sector | sin cronometraje oficial" % [sector.name,distance/1000.0,route.stage_length()/1000.0,player.speed_kmh,"B centrada" if centered else "A actual","AUTO" if player.autopilot_enabled else "MANUAL","24 modelos originales" if full_art else "paquete no instalado"]
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
 	match event.physical_keycode:
+		KEY_H:
+			label.visible = not label.visible
 		KEY_C:
 			centered = not centered
 			_apply_camera()
@@ -304,6 +319,17 @@ func decorate(parent: Node3D,idx: int) -> void:
 						var tree := "cloud_tree" if rng.randf()<0.6 else "broad_tree"
 						place(groups,f,side,tree,off,2,rng.randf_range(0.8,1.15),false)
 					place(groups,f,side,"fern",4.0,2,1.0,false)
+			# Small, clustered plants at the verge; larger silhouettes farther uphill.
+			var guard := RallyRouteData.FLAG_GUARD_LEFT if side<0 else RallyRouteData.FLAG_GUARD_RIGHT
+			var wall := RallyRouteData.FLAG_WALL_LEFT if side<0 else RallyRouteData.FLAG_WALL_RIGHT
+			if sector!=2 and not (int(f.flags)&(guard|wall)):
+				for off: float in [2.0,3.3,5.2]:
+					var plant := "tussock_grass" if sector==4 else "fern"
+					place(groups,f,side,plant,off+rng.randf_range(0.0,1.1),2,rng.randf_range(0.55,0.95),false)
+			if sector==1 or sector==6:
+				place(groups,f,side,"broad_tree",32.0+rng.randf_range(0.0,18.0),2,rng.randf_range(0.85,1.35),false)
+			if sector==3 or sector==5:
+				place(groups,f,side,"cloud_tree",34.0+rng.randf_range(0.0,24.0),2,rng.randf_range(0.85,1.25),false)
 		d += 8.0 if sector==1 else (3.0 if sector==2 else 10.0)
 	var total := 0
 	for key: String in groups:

@@ -1,9 +1,9 @@
 extends RefCounted
 ## Original procedural event props, in metre units. No collision or simulation.
 ## A segment owns all its batches; no asset pack or external brand needed.
-const NAVY := Color("#182b38")
+const NAVY := Color("#17252d")
 const WHITE := Color("#edf0e8")
-const GOLD := Color("#e6b748")
+const GOLD := Color("#f3c238")
 const RED := Color("#c84439")
 const TEAL := Color("#3c8f86")
 var route: RallyRoute
@@ -95,11 +95,17 @@ func _van(p: Vector3,b: Basis,medical: bool) -> void:
 	_box(p+Vector3.UP*2.05+b.z*0.5,Vector3(1.85,0.75,2.5),WHITE if medical else NAVY,b)
 	for x: float in [-1.0,1.0]:
 		for z: float in [-1.45,1.45]:
-			_box(p+b.x*x+b.z*z+Vector3.UP*0.4,Vector3(0.24,0.75,0.75),NAVY,b)
+			_box(p+b.x*x+b.z*z+Vector3.UP*0.4,Vector3(0.75,0.24,0.75),NAVY,b*Basis(Vector3.FORWARD,PI/2.0),"cylinder")
 		_box(p+b.x*x+Vector3.UP*1.2,Vector3(0.04,0.22,3.8),TEAL if medical else GOLD,b)
 		if medical:
 			_label(p+b.x*x+Vector3.UP*1.55,"MEDICAL",Basis(b.z*float(x),Vector3.UP,b.x*float(x)),1.8,NAVY)
 	_box(p+Vector3.UP*2.47+b.z*(-0.7),Vector3(1.1,0.14,0.25),GOLD,b)
+	for x: float in [-0.65,0.65]:
+		_box(p+b.x*x+b.z*2.32+Vector3.UP*0.8,Vector3(0.35,0.21,0.06),RED,b)
+		_box(p+b.x*x-b.z*2.32+Vector3.UP*0.8,Vector3(0.35,0.18,0.06),GOLD,b)
+	if medical:
+		_box(p+Vector3.UP*2.51+b.z*0.65,Vector3(0.65,0.05,0.22),TEAL,b)
+		_box(p+Vector3.UP*2.51+b.z*0.65,Vector3(0.22,0.05,0.65),TEAL,b)
 
 func _person(p: Vector3,b: Basis) -> void:
 	var palette := [TEAL,RED,GOLD,WHITE,NAVY,Color("#687c99")]
@@ -107,6 +113,9 @@ func _person(p: Vector3,b: Basis) -> void:
 	var h := rng.randf_range(0.85,1.12)
 	_box(p+Vector3.UP*(1.15*h),Vector3(0.43,0.62,0.27)*h,shirt,b)
 	_box(p+Vector3.UP*(1.63*h),Vector3(0.25,0.28,0.25)*h,Color("#b78c6c"),b,"sphere")
+	for x: float in [-0.30,0.30]:
+		_box(p+b.x*x+Vector3.UP*(1.05*h),Vector3(0.13,0.49,0.14)*h,shirt,b*Basis(Vector3.FORWARD,-x*0.65),"cylinder")
+		_box(p+b.x*x+Vector3.UP*(0.78*h),Vector3(0.13,0.14,0.13)*h,Color("#b78c6c"),b,"sphere")
 	for x: float in [-0.12,0.12]:
 		_box(p+b.x*x+Vector3.UP*(0.40*h),Vector3(0.18,0.8,0.20)*h,NAVY,b)
 
@@ -222,6 +231,13 @@ func _build(parent: Node3D,index: int) -> Dictionary:
 				cone.height=1.0
 				cone.radial_segments=4
 				mesh=cone
+			"cylinder":
+				var cylinder := CylinderMesh.new()
+				cylinder.top_radius=0.5
+				cylinder.bottom_radius=0.5
+				cylinder.height=1.0
+				cylinder.radial_segments=10
+				mesh=cylinder
 			"sphere":
 				var sphere := SphereMesh.new()
 				sphere.radius=0.5

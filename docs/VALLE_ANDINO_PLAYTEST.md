@@ -56,3 +56,13 @@ Comprueba carga de los seis sectores y último segmento, cambio A/B y movimiento
 - Validación aislada de los 50 segmentos: 2 pórticos, 11 zonas de público, 2 parques, 18 señales kilométricas y 970 piezas de geometría.
 - Reproducir: `godot --headless --path . --script tests/presentation/rally_event_dressing_smoke.gd`.
 - Pendiente: revisión visual a cámara de carrera, sustitución de vehículos/público provisionales por modelos definitivos, identidad gráfica aprobada, iluminación por bioma, rendimiento y pruebas de conducción de largo recorrido.
+
+## Dirección de arte por bioma — rama visual
+
+- Seis perfiles de luz, cielo, exposición ambiental y niebla, interpolados en franjas de 600 m entre sectores. Niebla volumétrica desactivada en este preset para conservar legibilidad y evitar coste adicional.
+- Material del terreno corregido: la cota local se convierte a altitud real antes de mezclar vegetación de valle y páramo. Roca con muestreo triplanar y estratos procedurales.
+- Cámara B centrada, más próxima: altura 4,8 m, seguimiento 7,6 m, anticipación 6,4 m, FOV 50°. Cámara A conserva los valores originales. H oculta la interfaz. MSAA 4x en ejecución gráfica.
+- Más vegetación de transición y profundidad; brazos estilizados del público, ruedas redondas y detalle de vehículos de servicio. 1606 piezas de decoración procedural verificadas en los 50 segmentos.
+- Prueba de continuidad de los seis perfiles: `godot --headless --path . --script tests/presentation/rally_art_profile_smoke.gd`.
+- Capturas reales de la cámara de conducción: `godot --path . --script tools/dev/valle_art_capture.gd -- /ruta/capturas 5 10310 14200`.
+- Pendiente: detalle de geometría de taludes, densidad y distribución natural de vegetación, modelos definitivos de público y organización, rendimiento MSAA, revisión de cámara en movimiento y fusión con la rama de rivales.

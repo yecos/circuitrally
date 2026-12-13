@@ -123,11 +123,12 @@ static func _terrain() -> Material:
 	return _shader("""
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
-uniform vec4 grass_low : source_color = vec4(0.13, 0.30, 0.07, 1.0);
-uniform vec4 grass_mid : source_color = vec4(0.17, 0.33, 0.10, 1.0);
-uniform vec4 paramo : source_color = vec4(0.40, 0.39, 0.20, 1.0);
+uniform vec4 grass_low : source_color = vec4(0.19, 0.32, 0.12, 1.0);
+uniform vec4 grass_mid : source_color = vec4(0.29, 0.40, 0.16, 1.0);
+uniform vec4 paramo : source_color = vec4(0.49, 0.46, 0.28, 1.0);
 uniform vec4 earth : source_color = vec4(0.31, 0.25, 0.18, 1.0);
 uniform vec4 rock : source_color = vec4(0.36, 0.35, 0.33, 1.0);
+uniform float base_altitude = 1450.0;
 uniform float paramo_start = 2050.0;
 uniform float paramo_full = 2250.0;
 uniform float wetness : hint_range(0.0, 1.0) = 0.0;
@@ -143,18 +144,27 @@ void fragment() {
 	float large = fbm(p * 0.004);
 	float mid = fbm(p * 0.05);
 	float fine = noise2(p * 1.7);
-	float alt = smoothstep(paramo_start, paramo_full, world_pos.y + (large - 0.5) * 120.0);
+	float alt = smoothstep(paramo_start, paramo_full, world_pos.y + base_altitude + (large - 0.5) * 120.0);
 	vec3 grass = mix(grass_low.rgb, grass_mid.rgb, large);
 	grass = mix(grass, paramo.rgb, alt);
-	grass *= 0.82 + mid * 0.28 + fine * 0.06;
+	float ground_patch = fbm(p * 0.23);
+	grass *= 0.57 + mid * 0.52 + ground_patch * 0.24 + fine * 0.12;
+	grass = mix(grass, earth.rgb * 0.76, smoothstep(0.69,0.84,ground_patch)*0.32);
 	// Pendiente de la cara real (no la normal suavizada): los muros de los taludes
 	// son roca aunque sus vértices compartan normal con la parte llana.
 	vec3 face = normalize(cross(dFdy(world_pos), dFdx(world_pos)));
 	float slope = 1.0 - clamp(max(abs(face.y) * 0.6 + world_normal.y * 0.4, 0.0), 0.0, 1.0);
 	float to_earth = smoothstep(0.22, 0.42, slope + (mid - 0.5) * 0.12);
 	float to_rock = smoothstep(0.45, 0.7, slope + (fine - 0.5) * 0.1);
-	vec3 base = mix(grass, earth.rgb * (0.85 + mid * 0.3), to_earth);
-	base = mix(base, rock.rgb * (0.8 + fine * 0.35), to_rock);
+	// Three-axis sampling keeps tall cliffs from stretching the XZ noise.
+	vec3 weights = pow(abs(face), vec3(3.0));
+	weights /= max(0.001, weights.x + weights.y + weights.z);
+	float stone = fbm(world_pos.yz * 0.8)*weights.x + fbm(world_pos.xz * 0.8)*weights.y + fbm(world_pos.xy * 0.8)*weights.z;
+	float strata = noise2(vec2(p.x*0.14+p.y*0.10,world_pos.y*1.3));
+	vec3 cliff = mix(rock.rgb*0.62, rock.rgb*1.18, smoothstep(0.18,0.82,stone));
+	cliff *= 0.83 + strata*0.30;
+	vec3 base = mix(grass, earth.rgb * (0.70 + stone * 0.60), to_earth);
+	base = mix(base, cliff, to_rock);
 	ALBEDO = base * mix(1.0, 0.7, wetness);
 	ROUGHNESS = mix(mix(0.92, 0.85, to_rock), 0.45, wetness);
 }
