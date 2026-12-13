@@ -27,6 +27,9 @@ static func attach(rally_route: RallyRoute) -> RallyWorld3D:
 	rally_route.add_child(world)
 	return world
 
+func _exit_tree() -> void:
+	RallyMaterials3D.clear()
+
 func segment_count() -> int:
 	return route.data.segments.size()
 
@@ -99,25 +102,48 @@ func _build_rivers() -> MeshInstance3D:
 func build_segment(index: int) -> Node3D:
 	if _segments.has(index):
 		return _segments[index]
+	return commit_segment(prepare_segment(index))
+
+## Calcula las mallas de un segmento sin tocar el árbol de escena. Se puede llamar
+## desde un hilo después de prepare_threads().
+func prepare_segment(index: int) -> Dictionary:
 	var started := Time.get_ticks_usec()
 	var seg: Dictionary = route.data.segments[index]
+	var road := RallyRoadBuilder3D.prepare(route, float(seg.start), float(seg.end))
+	var road_ms := (Time.get_ticks_usec() - started) / 1000.0
+	var tile_meshes: Array = []
+	var terrain_triangles := 0
+	for t in tiles.tiles_of_segment(index):
+		var batch := RallyMeshBatch3D.new()
+		batch.offset = tiles.tile_center(t)
+		tiles.add_tile(batch, t, RallyTerrainTiles3D.HIGH_STEP)
+		terrain_triangles += batch.triangles
+		tile_meshes.append([t, batch.commit(), batch.offset])
+	return {"index": index, "road": road, "tiles": tile_meshes, "road_ms": road_ms,
+		"ms": (Time.get_ticks_usec() - started) / 1000.0, "terrain_triangles": terrain_triangles}
+
+## Deja listo lo que comparten los hilos: materiales e índice espacial de la ruta.
+func prepare_threads() -> void:
+	RallyMaterials3D.warm_up()
+	route.data.closest_distance(route.data.positions[0])
+
+## Monta en el árbol un segmento preparado (hilo principal). Rápido: solo crea nodos.
+func commit_segment(prepared: Dictionary) -> Node3D:
+	var index := int(prepared.index)
+	if _segments.has(index):
+		return _segments[index]
+	var started := Time.get_ticks_usec()
 	var node := Node3D.new()
 	node.name = "Segment_%02d" % index
-	var road := RallyRoadBuilder3D.build(route, float(seg.start), float(seg.end))
+	var road := RallyRoadBuilder3D.make_node(prepared.road)
 	road.name = "Road"
 	for child in road.get_children():
 		if child is GeometryInstance3D:
 			(child as GeometryInstance3D).visibility_range_end = LINES_RANGE if child.name == "Lines" else ROAD_RANGE
 	node.add_child(road)
-	var road_ms := (Time.get_ticks_usec() - started) / 1000.0
-	var terrain_triangles := 0
-	var segment_tiles := tiles.tiles_of_segment(index)
-	for t in segment_tiles:
-		var batch := RallyMeshBatch3D.new()
-		batch.offset = tiles.tile_center(t)
-		tiles.add_tile(batch, t, RallyTerrainTiles3D.HIGH_STEP)
-		terrain_triangles += batch.triangles
-		var mi := _instance("High_%d_%d" % [t.x, t.y], batch.commit(), batch.offset)
+	for entry: Array in prepared.tiles:
+		var t: Vector2i = entry[0]
+		var mi := _instance("High_%d_%d" % [t.x, t.y], entry[1], entry[2])
 		mi.visibility_range_end = RallyTerrainTiles3D.HIGH_RANGE + RANGE_MARGIN
 		mi.visibility_range_end_margin = RANGE_MARGIN
 		node.add_child(mi)
@@ -128,11 +154,12 @@ func build_segment(index: int) -> Node3D:
 	add_child(node)
 	_segments[index] = node
 	stats.segments[index] = {
-		"ms": (Time.get_ticks_usec() - started) / 1000.0,
-		"road_ms": road_ms,
-		"road_triangles": int(road.get_meta("triangles", 0)),
-		"terrain_tiles": segment_tiles.size(),
-		"terrain_triangles": terrain_triangles,
+		"ms": float(prepared.ms),
+		"road_ms": float(prepared.road_ms),
+		"commit_ms": (Time.get_ticks_usec() - started) / 1000.0,
+		"road_triangles": int(prepared.road.triangles),
+		"terrain_tiles": prepared.tiles.size(),
+		"terrain_triangles": int(prepared.terrain_triangles),
 	}
 	return node
 

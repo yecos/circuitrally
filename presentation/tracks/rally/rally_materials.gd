@@ -6,6 +6,19 @@ extends RefCounted
 
 static var _cache := {}
 
+## Suelta la caché (al liberar el mundo): los materiales viven mientras alguna malla
+## los use.
+static func clear() -> void:
+	_cache.clear()
+
+## Crea todos los materiales en el hilo principal. La caché no admite que dos hilos
+## la llenen a la vez: hay que llamarla antes de construir segmentos en hilos.
+static func warm_up() -> void:
+	for name in ["asphalt", "cobblestone", "gravel"]:
+		surface(name)
+	shoulder(); terrain(); water(); concrete(); tunnel_light()
+	line("white"); line("yellow")
+
 ## Material de cada superficie de la calzada (RallyRouteData.surfaces).
 static func surface(name: String) -> Material:
 	match name:
