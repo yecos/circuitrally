@@ -27,6 +27,13 @@ var target: Node3D
 var state: VehicleState
 var _smoothed_target: Vector3
 var _smoothed_roll: float = 0.0
+## Grados que se sacude la cámara con el golpe más fuerte (unos 80 km/h contra un muro).
+@export var impact_shake_strength_deg: float = 1.6
+var _impact_shake: float = 0.0
+var _listening_state: VehicleState
+
+func _on_impact_registered(impact_speed_mps: float, _impulse_ns: float) -> void:
+	_impact_shake = maxf(_impact_shake, clampf((impact_speed_mps - 2.0) / 20.0, 0.0, 1.0))
 
 func _ready() -> void:
 	current = true
@@ -40,6 +47,11 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if target == null or state == null:
 		return
+	if state != _listening_state:
+		if _listening_state != null and _listening_state.impact_registered.is_connected(_on_impact_registered):
+			_listening_state.impact_registered.disconnect(_on_impact_registered)
+		state.impact_registered.connect(_on_impact_registered)
+		_listening_state = state
 
 	# Posición del coche interpolada entre pasos de física: movimiento suave a cualquier FPS.
 	var target_transform := target.get_global_transform_interpolated()
@@ -91,6 +103,13 @@ func _process(delta: float) -> void:
 	)
 	_smoothed_roll = lerp_angle(_smoothed_roll, roll_target, 1.0 - exp(-5.5 * delta))
 	rotate_object_local(Vector3.FORWARD, _smoothed_roll)
+
+	# Sacudida corta al chocar, proporcional a la fuerza del golpe.
+	if _impact_shake > 0.001:
+		var wave := clock * 47.0
+		rotate_object_local(Vector3.RIGHT, deg_to_rad(sin(wave) * impact_shake_strength_deg * _impact_shake))
+		rotate_object_local(Vector3.UP, deg_to_rad(sin(wave * 1.37 + 0.8) * impact_shake_strength_deg * 0.7 * _impact_shake))
+		_impact_shake = move_toward(_impact_shake, 0.0, delta * 2.8)
 
 	var target_fov := (
 		base_fov

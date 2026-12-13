@@ -28,7 +28,9 @@ Para añadir un campo: issue de integración, campo con tipo y unidad, valor pub
 | `steering_angle_deg` | float | grados en las ruedas, positivo a la derecha |
 | `fuel_ratio` | float | 0 a 1 |
 | `tire_health` | float | 0 gastado a 1 nuevo |
-| `damage` | float | 0 intacto a 1 máximo |
+| `damage` | float | 0 intacto a 1 máximo; media ponderada de `part_damage` |
+| `part_damage` | PackedFloat32Array | 13 valores de 0 intacta a 1 rota, uno por pieza; índices en el enum `VehicleState.Part` (parachoques delanteros y traseros por lado, radiador, motor, suspensión de cada rueda, costados y caja de cambios). `part(i)` lo lee sin salirse del rango |
+| `engine_heat` | float | 0 normal a 1 sobrecalentado; sube si el radiador está dañado |
 | `is_offroad`, `in_pit_lane`, `pit_servicing` | bool | |
 
 Señal `impact_registered(impact_speed_mps: float, impulse_ns: float)`: contacto nuevo a más de 1 m/s, con la velocidad de choque en m/s y el impulso en N·s.

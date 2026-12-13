@@ -15,6 +15,7 @@ var _skid_marks: Array[Node3D] = []
 var _skid_timer: float = 0.0
 var _smoke_timer: float = 0.0
 var _dust_timer: float = 0.0
+var _engine_smoke_timer: float = 0.0
 var _tire_smoke_gpu: GPUParticles3D
 var _offroad_dust_gpu: GPUParticles3D
 var _gravel_debris_gpu: GPUParticles3D
@@ -87,6 +88,7 @@ func _build_effects() -> void:
 	_wet_spray_gpu.position = Vector3(0.0, 0.10, 1.10)
 
 func _update_effects(delta: float) -> void:
+	_update_engine_smoke(delta)
 	_skid_timer = maxf(0.0, _skid_timer - delta)
 	_smoke_timer = maxf(0.0, _smoke_timer - delta)
 	_dust_timer = maxf(0.0, _dust_timer - delta)
@@ -140,6 +142,31 @@ func _update_effects(delta: float) -> void:
 	if offroad_active and state.speed_kmh > 42.0 and _dust_timer <= 0.0:
 		_spawn_dust_puff(clampf(state.speed_kmh / 105.0, 0.28, 1.0))
 		_dust_timer = lerpf(0.20, 0.10, speed_fx)
+
+## Capó dañado: vapor blanco si el radiador pierde líquido y humo gris oscuro si el motor
+## está roto o sobrecalentado (VehicleState.part_damage y engine_heat).
+func _update_engine_smoke(delta: float) -> void:
+	_engine_smoke_timer = maxf(0.0, _engine_smoke_timer - delta)
+	if _engine_smoke_timer > 0.0:
+		return
+	var radiator := state.part(VehicleState.Part.RADIATOR)
+	var engine := maxf(state.part(VehicleState.Part.ENGINE), smoothstep(0.7, 1.0, state.engine_heat))
+	if radiator < 0.4 and engine < 0.45:
+		return
+	var scene := get_tree().current_scene
+	if scene == null:
+		return
+	var hood := to_global(Vector3(randf_range(-0.25, 0.25), 0.78, -1.05))
+	if engine >= 0.45:
+		var amount := smoothstep(0.45, 1.0, engine)
+		_spawn_transient_puff(scene, hood, Color(0.16, 0.16, 0.17, 0.30 + amount * 0.30),
+			0.18 + amount * 0.10, lerpf(0.9, 1.6, amount), lerpf(2.4, 3.6, amount), 1.1)
+		_engine_smoke_timer = lerpf(0.16, 0.07, amount)
+	else:
+		var steam := smoothstep(0.4, 1.0, radiator)
+		_spawn_transient_puff(scene, hood, Color(0.93, 0.94, 0.95, 0.18 + steam * 0.22),
+			0.14 + steam * 0.08, lerpf(0.7, 1.2, steam), lerpf(2.0, 3.0, steam), 0.9)
+		_engine_smoke_timer = lerpf(0.24, 0.10, steam)
 
 func _spawn_skid_marks(intensity: float) -> void:
 	if _skid_root == null or not _skid_root.is_inside_tree():

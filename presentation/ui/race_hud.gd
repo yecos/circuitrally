@@ -57,6 +57,7 @@ var _controls_panel: Panel
 var _car_status: HUDCarStatus
 var _fuel_label: Label
 var _damage_label: Label
+var _heat_label: Label
 var _minimap: HUDMinimap
 
 var _race_clock: float = 0.0
@@ -179,19 +180,24 @@ func _build_hud() -> void:
 	var unit := _make_label_in(_tachometer, "KM/H", 15, Vector2(0, 216), Vector2(280, 20), MUTED)
 	unit.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
-	var status_panel := _make_panel("CarStatusPanel", Vector2.ZERO, Vector2(14, 108), Vector2(116, 172))
+	# Silueta de daño por piezas (vista desde arriba, el morro hacia arriba).
+	var status_panel := _make_panel("CarStatusPanel", Vector2.ZERO, Vector2(14, 6), Vector2(116, 236))
 	remove_child(status_panel)
 	vehicle_panel.add_child(status_panel)
 	_car_status = HUDCarStatus.new()
+	_car_status.name = "CarDamageSilhouette"
 	_car_status.hud = self
-	_car_status.position = Vector2(30, 10)
-	_car_status.size = Vector2(56, 96)
+	_car_status.position = Vector2(16, 8)
+	_car_status.size = Vector2(84, 150)
 	status_panel.add_child(_car_status)
-	_make_label_in(status_panel, "GAS", 16, Vector2(12, 112), Vector2(50, 22), MUTED)
-	_fuel_label = _make_label_in(status_panel, "100%", 16, Vector2(50, 112), Vector2(54, 22), WHITE)
+	_make_label_in(status_panel, "TEMP", 16, Vector2(12, 160), Vector2(50, 22), MUTED)
+	_heat_label = _make_label_in(status_panel, "OK", 16, Vector2(50, 160), Vector2(54, 22), WHITE)
+	_heat_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_make_label_in(status_panel, "GAS", 16, Vector2(12, 184), Vector2(50, 22), MUTED)
+	_fuel_label = _make_label_in(status_panel, "100%", 16, Vector2(50, 184), Vector2(54, 22), WHITE)
 	_fuel_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_make_label_in(status_panel, "DAÑO", 16, Vector2(12, 138), Vector2(50, 22), MUTED)
-	_damage_label = _make_label_in(status_panel, "0%", 16, Vector2(50, 138), Vector2(54, 22), WHITE)
+	_make_label_in(status_panel, "DAÑO", 16, Vector2(12, 208), Vector2(50, 22), MUTED)
+	_damage_label = _make_label_in(status_panel, "0%", 16, Vector2(50, 208), Vector2(54, 22), WHITE)
 	_damage_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
 	# Centro: contador de derrape, solo al derrapar.
@@ -254,6 +260,14 @@ func _update_hud(delta: float) -> void:
 
 	_fuel_label.text = "%d%%" % int(vehicle.fuel_ratio * 100.0)
 	_damage_label.text = "%d%%" % int(vehicle.damage * 100.0)
+	_damage_label.add_theme_color_override("font_color", HUDCarStatus.health_color(1.0 - vehicle.damage * 1.6))
+	if vehicle.engine_heat > 0.95:
+		_heat_label.text = "MÁX"
+	elif vehicle.engine_heat > 0.65:
+		_heat_label.text = "ALTA"
+	else:
+		_heat_label.text = "OK"
+	_heat_label.add_theme_color_override("font_color", HUDCarStatus.health_color(1.0 - vehicle.engine_heat))
 
 	# Derrape: suma puntos mientras dura y se desvanece al terminar.
 	var drifting := vehicle.drift_intensity > 0.18 and vehicle.speed_kmh > 35.0
@@ -451,32 +465,127 @@ class HUDTachometer extends Control:
 
 		draw_string(font, center + Vector2(-60, radius - 16.0), "×1000 RPM", HORIZONTAL_ALIGNMENT_CENTER, 120, 14, RaceHUD.MUTED)
 
-## Silueta del coche: zonas de daño y neumáticos en verde, amarillo o rojo.
+## Silueta del coche vista desde arriba con cada pieza coloreada por su daño (verde intacta,
+## amarilla tocada, roja rota). Ruedas: color del neumático; brazo y amortiguador: suspensión.
+## Una pieza que acaba de recibir un golpe parpadea en blanco; una rota parpadea en rojo.
 class HUDCarStatus extends Control:
+	const PART := VehicleState.Part
+	const OUTLINE := Color(0.02, 0.03, 0.04, 0.9)
+	const RAIL := Color(0.96, 0.96, 0.94, 0.45)
 	var hud: RaceHUD
+	var _previous: PackedFloat32Array = PackedFloat32Array()
+	var _flash: PackedFloat32Array = PackedFloat32Array()
+	var _clock: float = 0.0
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_previous.resize(VehicleState.PART_COUNT)
+		_flash.resize(VehicleState.PART_COUNT)
 
-	func _health_color(health: float) -> Color:
-		if health > 0.66:
-			return RaceHUD.GREEN
-		if health > 0.33:
-			return RaceHUD.YELLOW
-		return RaceHUD.RED
+	## Verde (salud 1) → amarillo (0,5) → rojo (0), sin saltos.
+	static func health_color(health: float) -> Color:
+		var h := clampf(health, 0.0, 1.0)
+		if h >= 0.5:
+			return RaceHUD.YELLOW.lerp(RaceHUD.GREEN, (h - 0.5) * 2.0)
+		return RaceHUD.RED.lerp(RaceHUD.YELLOW, h * 2.0)
+
+	func _process(delta: float) -> void:
+		_clock += delta
+		if hud == null or hud.vehicle == null:
+			return
+		var state := hud.vehicle
+		for i in range(VehicleState.PART_COUNT):
+			var value := state.part(i)
+			if value > _previous[i] + 0.03:
+				_flash[i] = 1.0
+			if value < _previous[i] - 0.001 or value > _previous[i] + 0.03:
+				_previous[i] = value
+			_flash[i] = maxf(0.0, _flash[i] - delta * 2.5)
+
+	func _part_color(index: int) -> Color:
+		var damage := hud.vehicle.part(index)
+		var color := health_color(1.0 - damage)
+		if damage > 0.95:
+			color.a = 0.55 + 0.45 * absf(sin(_clock * 6.0))
+		return color.lerp(Color.WHITE, _flash[index])
+
+	func _line(a: Vector2, b: Vector2, color: Color, width: float) -> void:
+		draw_line(a, b, OUTLINE, width + 2.5, true)
+		draw_line(a, b, color, width, true)
+
+	func _arc(center: Vector2, radius: float, from: float, to: float, color: Color, width: float) -> void:
+		draw_arc(center, radius, from, to, 16, OUTLINE, width + 2.5, true)
+		draw_arc(center, radius, from, to, 16, color, width, true)
+
+	func _box(rect: Rect2, color: Color) -> void:
+		draw_rect(rect.grow(1.2), OUTLINE)
+		draw_rect(rect, color)
 
 	func _draw() -> void:
 		if hud == null or hud.vehicle == null:
 			return
 		var state := hud.vehicle
-		var body := _health_color(1.0 - state.damage)
-		var tires := _health_color(state.tire_health)
-		draw_rect(Rect2(8, 4, 40, 88), Color(1, 1, 1, 0.85), false, 3.0)
-		draw_rect(Rect2(13, 9, 30, 20), body)
-		draw_rect(Rect2(13, 33, 30, 30), body.darkened(0.15))
-		draw_rect(Rect2(13, 67, 30, 20), body)
-		for wheel in [Vector2(1, 14), Vector2(49, 14), Vector2(1, 64), Vector2(49, 64)]:
-			draw_rect(Rect2(wheel, Vector2(6, 18)), tires)
+		var tire := health_color(state.tire_health)
+		var gap := 0.09
+
+		# Parachoques: dos mitades delante y dos detrás.
+		_arc(Vector2(42, 36), 27.0, PI + gap, PI * 1.5 - gap, _part_color(PART.BUMPER_FL), 4.0)
+		_arc(Vector2(42, 36), 27.0, PI * 1.5 + gap, TAU - gap, _part_color(PART.BUMPER_FR), 4.0)
+		_arc(Vector2(42, 114), 27.0, PI * 0.5 + gap, PI - gap, _part_color(PART.BUMPER_RL), 4.0)
+		_arc(Vector2(42, 114), 27.0, gap, PI * 0.5 - gap, _part_color(PART.BUMPER_RR), 4.0)
+
+		# Costados con retrovisores.
+		var side_l := _part_color(PART.SIDE_L)
+		var side_r := _part_color(PART.SIDE_R)
+		_line(Vector2(15, 60), Vector2(15, 90), side_l, 4.0)
+		_line(Vector2(69, 60), Vector2(69, 90), side_r, 4.0)
+		draw_colored_polygon(PackedVector2Array([Vector2(13, 62), Vector2(5, 66), Vector2(13, 68)]), side_l)
+		draw_colored_polygon(PackedVector2Array([Vector2(71, 62), Vector2(79, 66), Vector2(71, 68)]), side_r)
+
+		# Chasis: eje central y ejes delantero y trasero.
+		_line(Vector2(42, 46), Vector2(42, 106), RAIL, 2.0)
+
+		# Radiador (rejilla) y motor.
+		var radiator := _part_color(PART.RADIATOR)
+		_box(Rect2(29, 13, 26, 8), radiator)
+		for x in range(32, 54, 4):
+			draw_line(Vector2(x, 14), Vector2(x, 20), OUTLINE, 1.2)
+		var engine := _part_color(PART.ENGINE)
+		if state.engine_heat > 0.65:
+			var glow := Color(1.0, 0.45, 0.1, 0.35 + 0.35 * absf(sin(_clock * 8.0)) * state.engine_heat)
+			draw_rect(Rect2(28, 22, 28, 22), glow, false, 2.5)
+		_box(Rect2(31, 26, 22, 15), engine)
+		for x in [34, 40, 46]:
+			draw_rect(Rect2(x, 23, 4, 3), engine)
+		draw_line(Vector2(31, 33), Vector2(53, 33), OUTLINE, 1.0)
+
+		# Caja de cambios con un engranaje.
+		var gearbox := _part_color(PART.GEARBOX)
+		_box(Rect2(34, 88, 16, 13), gearbox)
+		draw_arc(Vector2(42, 94.5), 4.0, 0.0, TAU, 12, OUTLINE, 1.5, true)
+
+		# Ruedas con su suspensión: brazo desde el chasis y amortiguador.
+		var wheels := {
+			PART.SUSPENSION_FL: [Vector2(4, 30), Vector2(42, 43), 1.0],
+			PART.SUSPENSION_FR: [Vector2(68, 30), Vector2(42, 43), -1.0],
+			PART.SUSPENSION_RL: [Vector2(4, 94), Vector2(42, 107), 1.0],
+			PART.SUSPENSION_RR: [Vector2(68, 94), Vector2(42, 107), -1.0],
+		}
+		for index: int in wheels:
+			var data: Array = wheels[index]
+			var corner: Vector2 = data[0]
+			var axle: Vector2 = data[1]
+			var inward: float = data[2]
+			var suspension := _part_color(index)
+			var inner_x := corner.x + (12.0 if inward > 0.0 else 0.0)
+			_line(Vector2(inner_x, axle.y), axle, suspension, 3.0)
+			_box(Rect2(inner_x + inward * 3.0 - 1.5, axle.y - 7.0, 3.0, 14.0), suspension)
+			# Neumático redondeado.
+			var wheel_rect := Rect2(corner, Vector2(12, 26))
+			draw_rect(wheel_rect.grow(1.5), OUTLINE)
+			draw_rect(wheel_rect, tire)
+			for y in range(int(corner.y) + 5, int(corner.y) + 24, 5):
+				draw_line(Vector2(corner.x + 1, y), Vector2(corner.x + 11, y), Color(0, 0, 0, 0.25), 1.0)
 
 ## Minimapa del circuito con el jugador en rojo y los rivales en azul, norte arriba.
 class HUDMinimap extends Control:

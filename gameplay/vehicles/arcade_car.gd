@@ -85,7 +85,15 @@ extends CharacterBody3D
 @export var collision_friction: float = 0.24
 @export var collision_yaw_transfer: float = 0.28
 @export var impact_damage_threshold_mps: float = 4.0
-@export var impact_damage_scale: float = 0.010
+## Daño que recibe la pieza golpeada por cada m/s por encima del umbral (ver VehicleDamage).
+@export var impact_damage_scale: float = 0.045
+## Daño por segundo de la chapa al rozar con fuerza contra otro coche o un muro.
+@export var scrape_damage_rate: float = 0.05
+## Velocidad (m/s) con la que se separan dos coches que siguen tocándose tras el golpe,
+## para que no se queden pegados.
+@export var contact_separation_speed: float = 1.2
+## Grados que tira la dirección con una suspensión delantera rota.
+@export var damage_steering_pull_deg: float = 1.5
 
 @export_group("Driver Feel")
 @export var throttle_rise_rate: float = 3.8
@@ -165,7 +173,13 @@ var steering_angle_deg: float = 0.0
 
 var fuel_liters: float = 42.0
 var tire_health: float = 1.0
-var damage: float = 0.0
+## Daño por piezas. damage es su media ponderada; ponerlo a 0 repara el coche entero.
+var damage_model: VehicleDamage = VehicleDamage.new()
+var damage: float = 0.0:
+	set(value):
+		if value <= 0.0 and damage_model != null:
+			damage_model.repair_all()
+		damage = clampf(value, 0.0, 1.0)
 var in_pit_lane: bool = false
 var pit_servicing: bool = false
 var replay_mode: bool = false
@@ -303,6 +317,8 @@ func publish_state() -> void:
 	state.fuel_ratio = fuel_liters / maxf(0.001, fuel_capacity_liters)
 	state.tire_health = tire_health
 	state.damage = damage
+	state.part_damage = damage_model.parts
+	state.engine_heat = damage_model.engine_heat
 	state.is_offroad = is_offroad
 	state.in_pit_lane = in_pit_lane
 	state.pit_servicing = pit_servicing
@@ -398,7 +414,7 @@ func _step_vehicle_dynamics(delta: float, boost: bool) -> void:
 	var speed_abs := absf(longitudinal_speed)
 	var direction_sign := 1.0 if longitudinal_speed >= -0.05 else -1.0
 
-	var damage_factor := lerpf(1.0, 0.72, clampf(damage, 0.0, 1.0))
+	var damage_factor := damage_model.power_factor()
 	var wear_grip := lerpf(0.66, 1.0, clampf(tire_health, 0.0, 1.0))
 	var grip_scale := pow(maxf(0.25, lateral_grip / 14.0), 0.34)
 	var surface_mu := tire_mu * wear_grip * grip_scale * _surface_grip_factor()
@@ -410,6 +426,8 @@ func _step_vehicle_dynamics(delta: float, boost: bool) -> void:
 	var normalized_speed := clampf(speed_abs / maxf(1.0, top_speed), 0.0, 1.0)
 	var max_steer := deg_to_rad(lerpf(max_steer_low_speed_deg, max_steer_high_speed_deg, pow(normalized_speed, steer_speed_curve)))
 	var steer_target := steering_input * max_steer
+	# Una suspensión dañada tuerce la rueda: el coche tira hacia ese lado al avanzar.
+	steer_target += deg_to_rad(damage_model.steering_pull_deg(damage_steering_pull_deg)) * smoothstep(2.0, 12.0, speed_abs)
 	var steering_response := steering_rate * 3.25
 	var steering_angle := deg_to_rad(steering_angle_deg)
 	steering_angle = move_toward(steering_angle, steer_target, steering_response * delta)
@@ -447,8 +465,8 @@ func _step_vehicle_dynamics(delta: float, boost: bool) -> void:
 	var front_normal := clampf(static_front_load - transfer, vehicle_mass * GRAVITY_ACCEL * 0.25, vehicle_mass * GRAVITY_ACCEL * 0.72)
 	var rear_normal := vehicle_mass * GRAVITY_ACCEL - front_normal
 
-	var max_front_force := surface_mu * front_normal
-	var max_rear_force := surface_mu * rear_normal
+	var max_front_force := surface_mu * front_normal * damage_model.front_grip_factor()
+	var max_rear_force := surface_mu * rear_normal * damage_model.rear_grip_factor()
 
 	var raw_front_lateral := -front_cornering_stiffness * front_slip
 	var raw_rear_lateral := -rear_cornering_stiffness * rear_slip
@@ -502,7 +520,7 @@ func _step_vehicle_dynamics(delta: float, boost: bool) -> void:
 			rear_lat_limit
 		)
 
-	var aero_drag := 0.5 * AIR_DENSITY * aero_drag_coefficient_area * longitudinal_speed * absf(longitudinal_speed)
+	var aero_drag := 0.5 * AIR_DENSITY * aero_drag_coefficient_area * longitudinal_speed * absf(longitudinal_speed) * damage_model.drag_factor()
 	var rolling_force := rolling_resistance_coefficient * vehicle_mass * GRAVITY_ACCEL
 	if speed_abs < 0.20:
 		rolling_force *= clampf(speed_abs / 0.20, 0.0, 1.0)
@@ -597,6 +615,10 @@ func _step_vehicle_dynamics(delta: float, boost: bool) -> void:
 		yaw_rate = move_toward(yaw_rate, 0.0, 1.2 * delta)
 
 	longitudinal_speed = clampf(longitudinal_speed, -reverse_speed, top_speed * (1.08 if boost else 1.0))
+	# Motor roto o sobrecalentado: el coche no pasa de una velocidad menor (sin frenazo en seco).
+	var damaged_top_speed := top_speed * (1.08 if boost else 1.0) * damage_model.top_speed_factor()
+	if longitudinal_speed > damaged_top_speed:
+		longitudinal_speed = move_toward(longitudinal_speed, damaged_top_speed, 3.0 * delta)
 	lateral_speed_body = clampf(lateral_speed_body, -18.0, 18.0)
 	yaw_rate = clampf(yaw_rate, -2.8, 2.8)
 
@@ -827,6 +849,8 @@ func _begin_shift(new_gear: int) -> void:
 
 	if pending_gear == -1 or current_gear == -1:
 		_shift_total_time = maxf(_shift_total_time, 0.22)
+	# Caja de cambios dañada: cada cambio tarda más (hasta 3,5 veces con la caja rota).
+	_shift_total_time *= damage_model.shift_time_factor()
 
 	_shift_timer = _shift_total_time
 	_shift_committed = false
@@ -970,6 +994,9 @@ func _update_resources(delta: float, throttle: float, boost: bool) -> void:
 		burn *= 1.35 if boost else 1.0
 		fuel_liters = maxf(0.0, fuel_liters - burn * delta)
 
+	damage_model.update_heat(throttle_input, delta)
+	damage = damage_model.total()
+
 	if speed_kmh > 8.0:
 		var wear_load := 0.10 + drift_intensity * 4.0 + (1.8 if is_offroad else 0.0)
 		tire_health = maxf(
@@ -983,7 +1010,8 @@ func _update_pit_service(delta: float, pit_requested: bool) -> void:
 		return
 	fuel_liters = minf(fuel_capacity_liters, fuel_liters + fuel_capacity_liters * pit_service_rate * delta)
 	tire_health = minf(1.0, tire_health + pit_service_rate * delta)
-	damage = maxf(0.0, damage - pit_service_rate * 0.45 * delta)
+	damage_model.repair(pit_service_rate * 0.45, delta)
+	damage = damage_model.total()
 
 func _apply_collision_response() -> void:
 	var count := get_slide_collision_count()
@@ -1075,10 +1103,18 @@ func _resolve_vehicle_impact(
 		0.0,
 		0.42
 	)
+	# Tras el golpe, si siguen tocándose, se separan a una velocidad mínima en lugar de
+	# quedarse pegados y arrastrándose el uno al otro.
+	var separating_speed := -restitution * relative_normal_speed
+	var friction := minf(collision_friction, other.collision_friction)
 	if not is_new_impact:
-		restitution *= 0.12
+		separating_speed = maxf(
+			-restitution * 0.12 * relative_normal_speed,
+			(contact_separation_speed + other.contact_separation_speed) * 0.5
+		)
+		friction *= 0.5
 	var normal_impulse_magnitude := (
-		-(1.0 + restitution) * relative_normal_speed / maxf(0.000001, inv_mass_sum)
+		(separating_speed - relative_normal_speed) / maxf(0.000001, inv_mass_sum)
 	)
 	var normal_impulse := normal * normal_impulse_magnitude
 
@@ -1089,10 +1125,7 @@ func _resolve_vehicle_impact(
 		var tangent_impulse_magnitude := (
 			-relative_velocity.dot(tangent) / maxf(0.000001, inv_mass_sum)
 		)
-		var friction_limit := normal_impulse_magnitude * minf(
-			collision_friction,
-			other.collision_friction
-		)
+		var friction_limit := normal_impulse_magnitude * friction
 		tangent_impulse_magnitude = clampf(
 			tangent_impulse_magnitude,
 			-friction_limit,
@@ -1109,13 +1142,19 @@ func _resolve_vehicle_impact(
 	_pre_move_velocity = new_velocity_a
 	other._pre_move_velocity = new_velocity_b
 
-	_apply_contact_yaw_impulse(contact, impulse)
-	other._apply_contact_yaw_impulse(contact, -impulse)
+	var lever_a := _contact_lever(contact, normal, other)
+	var lever_b := other._contact_lever(contact, -normal, self)
+	_apply_contact_yaw_impulse(lever_a, impulse)
+	other._apply_contact_yaw_impulse(lever_b, -impulse)
 
 	var closing_speed := absf(relative_normal_speed)
 	if is_new_impact and closing_speed > 1.0:
-		_register_impact(closing_speed, impulse.length())
-		other._register_impact(closing_speed, impulse.length())
+		_register_impact(closing_speed, impulse.length(), lever_a)
+		other._register_impact(closing_speed, impulse.length(), lever_b)
+	elif not is_new_impact:
+		var rub := tangent_velocity.length()
+		_register_scrape(lever_a, rub)
+		other._register_scrape(lever_b, rub)
 
 func _resolve_rigidbody_impact(
 	other: RigidBody3D,
@@ -1175,9 +1214,10 @@ func _resolve_rigidbody_impact(
 
 	var local_contact := contact - other.global_position
 	other.apply_impulse(-impulse, local_contact)
-	_apply_contact_yaw_impulse(contact, impulse)
+	var lever := _contact_lever(contact, normal, null)
+	_apply_contact_yaw_impulse(lever, impulse)
 	if is_new_impact and absf(relative_normal_speed) > 1.0:
-		_register_impact(absf(relative_normal_speed), impulse.length())
+		_register_impact(absf(relative_normal_speed), impulse.length(), lever)
 
 func _resolve_static_impact(
 	normal: Vector3,
@@ -1198,7 +1238,11 @@ func _resolve_static_impact(
 
 	var restitution := static_restitution if is_new_impact else static_restitution * 0.08
 	var mass := maxf(1.0, vehicle_mass)
-	var normal_impulse_magnitude := -(1.0 + restitution) * normal_speed * mass
+	# Rozando el muro, el coche se aparta despacio en lugar de quedarse pegado a él.
+	var leaving_speed := -restitution * normal_speed
+	if not is_new_impact:
+		leaving_speed = maxf(leaving_speed, contact_separation_speed * 0.5)
+	var normal_impulse_magnitude := (leaving_speed - normal_speed) * mass
 	var normal_impulse := normal * normal_impulse_magnitude
 
 	var tangent_velocity := incoming_velocity - normal * normal_speed
@@ -1218,13 +1262,57 @@ func _resolve_static_impact(
 	var outgoing_velocity := incoming_velocity + impulse / mass
 	_set_world_planar_velocity(outgoing_velocity)
 	_pre_move_velocity = outgoing_velocity
-	_apply_contact_yaw_impulse(contact, impulse)
+	var lever := _contact_lever(contact, normal, null)
+	_apply_contact_yaw_impulse(lever, impulse)
 	if is_new_impact and absf(normal_speed) > 1.0:
-		_register_impact(absf(normal_speed), impulse.length())
+		_register_impact(absf(normal_speed), impulse.length(), lever)
+	elif not is_new_impact:
+		_register_scrape(lever, tangent_velocity.length())
 
-func _apply_contact_yaw_impulse(contact: Vector3, impulse: Vector3) -> void:
+const BODY_HALF_WIDTH := 0.775
+const BODY_HALF_LENGTH := 1.5
+
+## Brazo (desde el centro del coche) en el que actúa un golpe. Si el golpe llega de frente a
+## una cara de la carrocería, se toca toda la cara y no la esquina que devuelve la física:
+## se usa el centro de la zona en contacto (con la esquina, un golpe recto hacía girar el coche).
+func _contact_lever(contact: Vector3, normal: Vector3, other: Node3D) -> Vector3:
 	var lever := contact - global_position
 	lever.y = 0.0
+	var forward := -global_transform.basis.z
+	forward.y = 0.0
+	forward = forward.normalized()
+	var right := global_transform.basis.x
+	right.y = 0.0
+	right = right.normalized()
+	var flat_normal := Vector3(normal.x, 0.0, normal.z).normalized()
+	var face := maxf(absf(flat_normal.dot(forward)), absf(flat_normal.dot(right)))
+	# Solo golpes casi rectos (menos de unos 8 grados); en diagonal manda la esquina.
+	var face_weight := smoothstep(0.985, 0.998, face)
+	if face_weight <= 0.0:
+		return lever
+
+	var tangent := Vector3(-flat_normal.z, 0.0, flat_normal.x)
+	var half_t := absf(tangent.dot(right)) * BODY_HALF_WIDTH + absf(tangent.dot(forward)) * BODY_HALF_LENGTH
+	var center_t := 0.0
+	if other != null:
+		var offset := (other.global_position - global_position).dot(tangent)
+		var other_right := other.global_transform.basis.x.normalized()
+		var other_forward := -other.global_transform.basis.z.normalized()
+		var other_half := absf(tangent.dot(other_right)) * BODY_HALF_WIDTH + absf(tangent.dot(other_forward)) * BODY_HALF_LENGTH
+		var low := maxf(-half_t, offset - other_half)
+		var high := minf(half_t, offset + other_half)
+		if high > low:
+			center_t = (low + high) * 0.5
+	var face_lever := tangent * center_t + flat_normal * lever.dot(flat_normal)
+	return lever.lerp(face_lever, face_weight)
+
+## Punto del golpe en el coche: x de -1 (izquierda) a 1 y z de -1 (detrás) a 1 (delante).
+func _local_hit_point(lever: Vector3) -> Vector2:
+	var forward := -global_transform.basis.z.normalized()
+	var right := global_transform.basis.x.normalized()
+	return Vector2(lever.dot(right) / BODY_HALF_WIDTH, lever.dot(forward) / BODY_HALF_LENGTH)
+
+func _apply_contact_yaw_impulse(lever: Vector3, impulse: Vector3) -> void:
 	var planar_impulse := impulse
 	planar_impulse.y = 0.0
 
@@ -1239,22 +1327,27 @@ func _apply_contact_yaw_impulse(contact: Vector3, impulse: Vector3) -> void:
 	)
 	yaw_rate = clampf(yaw_rate, -1.8, 1.8)
 
-func _register_impact(impact_speed: float, impulse_ns: float) -> void:
+func _register_impact(impact_speed: float, impulse_ns: float, lever := Vector3.ZERO) -> void:
 	last_impact_speed_mps = impact_speed
 	last_impact_impulse_ns = impulse_ns
 	impact_count += 1
 
 	if impact_speed > impact_damage_threshold_mps:
 		var excess_speed := impact_speed - impact_damage_threshold_mps
-		var impulse_scale := clampf(
-			impulse_ns / maxf(1.0, vehicle_mass * 8.0),
-			0.35,
-			1.65
-		)
-		var damage_delta := excess_speed * impact_damage_scale * impulse_scale
-		damage = clampf(damage + minf(0.18, damage_delta), 0.0, 1.0)
+		# Un muro o un coche pesado frenan del todo (cerca de 1,1); un coche igual, la mitad.
+		var hardness := clampf(impulse_ns / maxf(1.0, vehicle_mass * impact_speed), 0.3, 1.3)
+		damage_model.apply_hit(_local_hit_point(lever), excess_speed * impact_damage_scale * hardness)
+		damage = damage_model.total()
 
 	state.impact_registered.emit(impact_speed, impulse_ns)
+
+## Roce sostenido a rub_speed m/s: daña la chapa de ese lado poco a poco.
+func _register_scrape(lever: Vector3, rub_speed: float) -> void:
+	if rub_speed < 3.0 or scrape_damage_rate <= 0.0:
+		return
+	var step := get_physics_process_delta_time()
+	damage_model.apply_scrape(_local_hit_point(lever), scrape_damage_rate * step * clampf(rub_speed / 15.0, 0.0, 1.5))
+	damage = damage_model.total()
 
 func _build_collision() -> void:
 	var collision := CollisionShape3D.new()
@@ -1389,6 +1482,8 @@ func telemetry() -> Dictionary:
 		"tire_percent": snappedf(tire_health * 100.0, 0.1),
 		"damage": snappedf(damage, 0.001),
 		"damage_percent": snappedf(damage * 100.0, 0.1),
+		"damage_parts": damage_model.to_dictionary(),
+		"engine_heat": snappedf(damage_model.engine_heat, 0.001),
 		"offroad": is_offroad,
 		"in_pit_lane": in_pit_lane,
 		"pit_servicing": pit_servicing,
