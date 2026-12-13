@@ -66,3 +66,12 @@ Comprueba carga de los seis sectores y último segmento, cambio A/B y movimiento
 - Prueba de continuidad de los seis perfiles: `godot --headless --path . --script tests/presentation/rally_art_profile_smoke.gd`.
 - Capturas reales de la cámara de conducción: `godot --path . --script tools/dev/valle_art_capture.gd -- /ruta/capturas 5 10310 14200`.
 - Pendiente: detalle de geometría de taludes, densidad y distribución natural de vegetación, modelos definitivos de público y organización, rendimiento MSAA, revisión de cámara en movimiento y fusión con la rama de rivales.
+
+## V4 — paisaje natural
+
+- Dispersión por ruido determinista y variación longitudinal; árboles de fondo hasta 130 m de separación del arcén, grupos de frailejones y pajonales, rocas con tamaños variables e intento de emplazamiento del modelo de corte rocoso en zonas de muro.
+- Cuadrícula espacial de ocupación de 8 m por segmento; conserva las exclusiones de calzada, espectadores y asistencia. No altera el trazado, terreno físico ni controlador.
+- Microrrelieve visual en las teselas, con transición suave fuera de la franja vial y exclusión de plataformas.
+- Validación de mallas: 6018 muestras, error máximo de calzada 0,014 m, uniones de teselas y segmentos verificadas; segmento inicial 87040 triángulos de terreno.
+- Capturas reales de cámara B en los km 10,31, 14,2 y 22. En los segmentos 20 y 28 se generan 238 y 760 instancias decorativas, frente a 178 y 506 en V3.
+- Pendiente: taludes de roca de mayor detalle, eliminar huecos y repetición de vegetación, revisión de rendimiento en conducción, modelos finales de personas y asistencia y fusión con rivales. Las capturas muestran una mejora incremental; no son un acabado definitivo.

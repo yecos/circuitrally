@@ -35,12 +35,15 @@ var count := Vector2i.ZERO
 ## Tesela cercana -> segmento al que pertenece.
 var near_owner := {}
 var portals: Array[Dictionary] = []
+var relief_noise := FastNoiseLite.new()
 
 static func create(rally_route: RallyRoute) -> RallyTerrainTiles3D:
 	var tiles := RallyTerrainTiles3D.new()
 	tiles.route = rally_route
 	tiles.data = rally_route.data
 	tiles.terrain = rally_route.terrain
+	tiles.relief_noise.seed = rally_route.data.world_seed+91
+	tiles.relief_noise.frequency = 0.12
 	tiles._layout()
 	return tiles
 
@@ -136,6 +139,9 @@ func mesh_height(x: float, z: float, drop: float) -> float:
 		return h - drop
 	if float(s.edge_out) < VERGE_REACH:
 		return minf(h, float(s.edge_height) - drop)
+	if not bool(s.on_platform) and float(s.edge_out)>VERGE_REACH+4.0:
+		var blend := smoothstep(VERGE_REACH+4.0,VERGE_REACH+18.0,float(s.edge_out))
+		h += relief_noise.get_noise_2d(x,z)*0.95*blend
 	return h
 
 ## Rejilla de alturas de un parche cuadrado con un anillo extra para las normales.

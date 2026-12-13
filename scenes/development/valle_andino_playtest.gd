@@ -15,7 +15,8 @@ var tree_mesh: Mesh
 const ROOT := "res://assets/" + "rally/valle_andino/" # Optional private pack, validated at runtime.
 var catalogs := {}
 var meshes := {}
-var occupied: Array[Vector4] = []
+var occupied := {}
+var occupied_max_radius := 0.0
 var rng := RandomNumberGenerator.new()
 var full_art := false
 var smoke := false
@@ -273,11 +274,17 @@ func decorate(parent: Node3D,idx: int) -> void:
 	var seg: Dictionary = route.data.segments[idx]
 	var groups := {}
 	occupied.clear()
+	occupied_max_radius=0.0
 	rng.seed = 198421+idx*137
 	var d := float(seg.start)+8.0
+	var scatter_noise := FastNoiseLite.new()
+	scatter_noise.seed = 20261212
+	scatter_noise.frequency = 0.024
 	while d < float(seg.end)-8.0:
 		var f := route.data.sample_at(d)
 		var sector := int(f.sector)
+		if sector>=3:
+			f=route.data.sample_at(clampf(d+rng.randf_range(-3.8,3.8),float(seg.start)+4.0,float(seg.end)-4.0))
 		if (int(f.flags)&(RallyRouteData.FLAG_BRIDGE|RallyRouteData.FLAG_TUNNEL))!=0:
 			d += 12.0
 			continue
@@ -309,7 +316,12 @@ func decorate(parent: Node3D,idx: int) -> void:
 				4:
 					place(groups,f,side,"frailejon",4.5,2,1.0,false)
 					place(groups,f,side,"tussock_grass",8.0,2,1.0,false)
-					place(groups,f,side,"moss_boulder",14.0,2,1.0,false)
+					if rng.randf()<0.48:
+						place(groups,f,side,"moss_boulder",rng.randf_range(10.0,22.0),2,rng.randf_range(0.55,1.5),false)
+					for off: float in [13.0,23.0,37.0,52.0]:
+						if scatter_noise.get_noise_2d(d,off*side)>-0.20:
+							var plant := "frailejon" if rng.randf()<0.30 else "tussock_grass"
+							place(groups,f,side,plant,off+rng.randf_range(-4.0,4.0),2,rng.randf_range(0.5,1.35),false)
 				5:
 					place(groups,f,side,"rock_outcrop",16.0,2,1.0,false)
 					place(groups,f,side,"fern",5.0,2,1.0,false)
@@ -330,6 +342,13 @@ func decorate(parent: Node3D,idx: int) -> void:
 				place(groups,f,side,"broad_tree",32.0+rng.randf_range(0.0,18.0),2,rng.randf_range(0.85,1.35),false)
 			if sector==3 or sector==5:
 				place(groups,f,side,"cloud_tree",34.0+rng.randf_range(0.0,24.0),2,rng.randf_range(0.85,1.25),false)
+				if (int(f.flags)&wall)!=0:
+					place(groups,f,side,"rock_cut_embankment",rng.randf_range(4.0,7.0),2,rng.randf_range(0.8,1.35),false)
+			if sector in [1,3,5,6]:
+				for off: float in [48.0,64.0,83.0,105.0,130.0]:
+					if scatter_noise.get_noise_2d(d,off*side)>-0.10 and rng.randf()<0.72:
+						var tree := "broad_tree" if sector==1 or rng.randf()<0.25 else "cloud_tree"
+						place(groups,f,side,tree,off+rng.randf_range(-6.0,6.0),2,rng.randf_range(0.65,1.55),false)
 		d += 8.0 if sector==1 else (3.0 if sector==2 else 10.0)
 	var total := 0
 	for key: String in groups:
@@ -384,10 +403,17 @@ func place(groups: Dictionary,f: Dictionary,side: int,asset: String,offset: floa
 	var slope := maxf(absf(route.terrain_height(pos+Vector3(radius,0,0))-pos.y),absf(route.terrain_height(pos+Vector3(0,0,radius))-pos.y))
 	if slope > maxf(0.45,radius*(0.35 if face_road else 0.85)):
 		return
-	for o: Vector4 in occupied:
-		if Vector2(o.x-pos.x,o.z-pos.z).length() < (o.w+radius)*0.8:
-			return
-	occupied.append(Vector4(pos.x,pos.y,pos.z,radius))
+	var cell := Vector2i(floori(pos.x/8.0),floori(pos.z/8.0))
+	var reach := ceili((radius+occupied_max_radius)/8.0)+1
+	for x in range(cell.x-reach,cell.x+reach+1):
+		for z in range(cell.y-reach,cell.y+reach+1):
+			for o: Vector4 in occupied.get(Vector2i(x,z),[]):
+				if Vector2(o.x-pos.x,o.z-pos.z).length() < (o.w+radius)*0.8:
+					return
+	if not occupied.has(cell):
+		occupied[cell]=[]
+	occupied[cell].append(Vector4(pos.x,pos.y,pos.z,radius))
+	occupied_max_radius=maxf(occupied_max_radius,radius)
 	var yaw := rng.randf_range(-PI,PI)
 	if face_road:
 		var toward := -right*float(side)
