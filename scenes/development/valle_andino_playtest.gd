@@ -25,6 +25,7 @@ var smoke_start := Vector3.ZERO
 const EVENT_DRESSING = preload("res://presentation/tracks/rally/rally_event_dressing.gd")
 var event_counts := {}
 const TOWN_ART = preload("res://presentation/tracks/rally/rally_town_art.gd")
+const NATURE_MODELS = preload("res://presentation/tracks/rally/rally_nature_models.gd")
 const VERGE_ART = preload("res://presentation/tracks/rally/rally_verge_art.gd")
 var safety_counts := {}
 var fallback_safety_meshes := {}
@@ -262,6 +263,10 @@ func _smoke() -> void:
 	get_tree().quit()
 
 func mesh_for(asset: String,lod: int) -> Mesh:
+	if asset=="andean_strata_rock":
+		return NATURE_MODELS.rock(lod)
+	if asset in NATURE_MODELS.SPECIES:
+		return NATURE_MODELS.tree(asset,lod)
 	var key := "%s:%d" % [asset,lod]
 	if meshes.has(key):
 		return meshes[key]
@@ -321,8 +326,8 @@ func decorate(parent: Node3D,idx: int) -> void:
 					if int(d/12.0)%12==0:
 						place(groups,f,side,"coffee_finca_two_story",11.0,1,1.0,true)
 				3:
-					place(groups,f,side,"moss_boulder",6.0+rng.randf_range(0.0,7.0),2,1.0,false)
-					place(groups,f,side,"cloud_tree",20.0+rng.randf_range(0.0,12.0),2,1.0,false)
+					place(groups,f,side,"andean_strata_rock" if rng.randf()<0.40 else "moss_boulder",6.0+rng.randf_range(0.0,7.0),2,rng.randf_range(0.65,1.15),false)
+					place(groups,f,side,"andean_cloud_canopy" if rng.randf()<0.48 else "cloud_tree",20.0+rng.randf_range(0.0,12.0),2,1.0,false)
 					place(groups,f,side,"fern",4.0,2,1.0,false)
 				4:
 					place(groups,f,side,"frailejon",4.5,2,1.0,false)
@@ -334,12 +339,12 @@ func decorate(parent: Node3D,idx: int) -> void:
 							var plant := "frailejon" if rng.randf()<0.30 else "tussock_grass"
 							place(groups,f,side,plant,off+rng.randf_range(-4.0,4.0),2,rng.randf_range(0.5,1.35),false)
 				5:
-					place(groups,f,side,"rock_outcrop",16.0,2,1.0,false)
+					place(groups,f,side,"andean_strata_rock" if rng.randf()<0.65 else "rock_outcrop",rng.randf_range(7.5,17.0),2,rng.randf_range(0.8,1.45),false)
 					place(groups,f,side,"fern",5.0,2,1.0,false)
 					place(groups,f,side,"river_boulder_cluster",10.0,2,1.0,false)
 				6:
 					for off in [9.0,20.0,34.0]:
-						var tree := "cloud_tree" if rng.randf()<0.6 else "broad_tree"
+						var tree: String = ["andean_cloud_canopy","cloud_tree","andean_canopy","broad_tree"][rng.randi_range(0,3)]
 						place(groups,f,side,tree,off,2,rng.randf_range(0.8,1.15),false)
 					place(groups,f,side,"fern",4.0,2,1.0,false)
 					for off: float in [4.8,7.0,12.0]:
@@ -360,7 +365,7 @@ func decorate(parent: Node3D,idx: int) -> void:
 			if sector in [1,3,5,6]:
 				for off: float in [48.0,64.0,83.0,105.0,130.0]:
 					if scatter_noise.get_noise_2d(d,off*side)>-0.10 and rng.randf()<0.72:
-						var tree := "broad_tree" if sector==1 or rng.randf()<0.25 else "cloud_tree"
+						var tree: String = "broad_tree" if sector==1 else ["cloud_tree","andean_cloud_canopy","andean_canopy"][rng.randi_range(0,2)]
 						place(groups,f,side,tree,off+rng.randf_range(-6.0,6.0),2,rng.randf_range(0.65,1.55),false)
 		d += 8.0 if sector==1 else (3.0 if sector==2 else 10.0)
 	var total := 0
@@ -390,8 +395,7 @@ func decorate(parent: Node3D,idx: int) -> void:
 	print("DECORATED ",idx," instances=",total," batches=",groups.size())
 
 func place(groups: Dictionary,f: Dictionary,side: int,asset: String,offset: float,lod: int,scale: float,face_road: bool) -> void:
-	var a: Dictionary = catalogs[asset]
-	var dims: Array = a.dimensions_m_xyz
+	var dims: Array = [6.0,3.6,4.8] if asset=="andean_strata_rock" else (NATURE_MODELS.dimensions(asset) if asset in NATURE_MODELS.SPECIES else catalogs[asset].dimensions_m_xyz)
 	var radius := maxf(float(dims[0]),float(dims[2]))*scale*0.52
 	var right: Vector3 = f.right
 	right = Vector3(right.x,0,right.z).normalized()
@@ -427,6 +431,8 @@ func place(groups: Dictionary,f: Dictionary,side: int,asset: String,offset: floa
 		occupied[cell]=[]
 	occupied[cell].append(Vector4(pos.x,pos.y,pos.z,radius))
 	occupied_max_radius=maxf(occupied_max_radius,radius)
+	if asset=="andean_strata_rock":
+		pos.y-=0.22*scale
 	var yaw := rng.randf_range(-PI,PI)
 	if face_road:
 		var toward := -right*float(side)
@@ -446,7 +452,8 @@ func update_lods() -> void:
 			var mi := child as MultiMeshInstance3D
 			var center: Vector3 = mi.get_meta("center")
 			var dist := camera.position.distance_to(center)
-			var lod := 0 if dist<45.0 else (1 if dist<125.0 else 2)
+			var prev := int(mi.get_meta("lod"))
+			var lod := 0 if dist<(52.0 if prev==0 else 40.0) else (1 if dist<(140.0 if prev<=1 else 115.0) else 2)
 			if lod!=int(mi.get_meta("lod")):
 				var mesh := mesh_for(str(mi.get_meta("asset")),lod)
 				if mesh!=null:

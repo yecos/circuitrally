@@ -104,3 +104,9 @@ Comprueba carga de los seis sectores y último segmento, cambio A/B y movimiento
 - Páramo con densidad de niebla 0,00072 y tonos de pastos menos brillantes.
 - Prueba de mundo: 6018 muestras de carretera, error máximo 0,014 m, costuras verificadas, 275712 triángulos base. Prueba de seis perfiles de arte superada. Capturas de revisión en km 0,265, 10,310 y 14,200.
 - Pendiente: modelos finales de vegetación, texturas PBR de producción, livery original, rendimiento al conducir y fusión con rivales. Persiste advertencia de dos objetos al cerrar Godot.
+
+## V9 — biblioteca de naturaleza original
+- Dos árboles procedurales originales (andean_canopy y andean_cloud_canopy), con tronco ramificado y hojas trianguladas, más una roca estratificada con variaciones de color y rugosidad. Tres niveles de detalle por modelo. Complementan el catálogo privado de 24 GLB, no lo reemplazan.
+- Integración por MultiMesh en zonas 3, 5 y 6, con exclusiones existentes de calzada y ocupación. Histéresis de LOD para reducir cambios frecuentes. Modelos decorativos sin nuevas colisiones.
+- Prueba rally_nature_models_smoke.gd: nueve variantes de malla, presupuestos descendentes por LOD; árboles 6156/2816/1216 y 6324/2888/1244 triángulos; roca 240/110/49. Capturas reales en km 10,310, 17,900 y 22,000.
+- Pendientes: copas más densas y texturizadas, integración de rocas con taludes, cascadas, vegetación de producción, livery y FPS durante conducción. No se modificó la física ni se fusionó con rivales.
