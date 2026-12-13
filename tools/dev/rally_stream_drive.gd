@@ -1,7 +1,8 @@
 extends SceneTree
 ## Recorre Valle Andino con ventana y render real, con el streaming activo, y mide el
 ## tiempo de cada fotograma. Necesita ventana (no --headless).
-##   godot --path . --script tools/dev/rally_stream_drive.gd -- [desde] [hasta] [m/s]
+##   godot --path . --script tools/dev/rally_stream_drive.gd -- [desde] [hasta] [m/s] [sin]
+## Con «sin» al final no coloca los recursos del catálogo, para comparar.
 
 func _init() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -21,6 +22,7 @@ func _init() -> void:
 	await process_frame
 	var t0 := Time.get_ticks_msec()
 	var world := RallyWorld3D.attach(route)
+	world.with_props = args.size() < 4 or args[3] != "sin"
 	world.build_base()
 	var streamer := RallyStreamer.new()
 	scene.add_child(streamer)
