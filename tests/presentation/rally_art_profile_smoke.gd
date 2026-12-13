@@ -24,6 +24,17 @@ func run() -> void:
 		assert(absf(a.energy-b.energy)<0.01)
 	var p := ART.profile_at(route.data,14200.0)
 	assert(p.density>ART.profile_at(route.data,5.0).density)
+	art.apply(route.data,5.0)
+	var day_energy: float = art.sun.light_energy
+	art.mode = ART.LightMode.SUNSET
+	art.apply(route.data,5.0)
+	assert(art.sun.rotation_degrees.x > -20.0)
+	art.mode = ART.LightMode.OVERCAST
+	art.apply(route.data,5.0)
+	assert(art.sun.light_energy < day_energy)
+	art.mode = ART.LightMode.DAY
+	art.apply(route.data,5.0)
+	assert(is_equal_approx(day_energy,art.sun.light_energy))
 	print("VALLE_ART_PROFILE_OK six palettes, continuous boundaries")
 	print("HGE_RALLY_ART_PROFILE_SMOKE_OK")
 	quit()

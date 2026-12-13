@@ -9,6 +9,9 @@ const PROFILES := [
 	{"sky":"#426d91","horizon":"#d5cbb3","sun":"#ffd6a0","fog":"#c2cdd0","energy":1.62,"ambient":0.54,"density":0.00047,"saturation":1.04,"contrast":1.12},
 	{"sky":"#366b86","horizon":"#c3d6c3","sun":"#ffdfa6","fog":"#aebfb5","energy":1.46,"ambient":0.59,"density":0.00053,"saturation":1.09,"contrast":1.08},
 ]
+enum LightMode { DAY, SUNSET, OVERCAST }
+const NAMES := ["Día","Atardecer","Nublado"]
+var mode := LightMode.DAY
 var env: Environment
 var sky: ProceduralSkyMaterial
 var cloud_sky: ShaderMaterial
@@ -25,6 +28,7 @@ func attach(rig: Node3D) -> void:
 shader_type sky;
 uniform vec4 zenith : source_color = vec4(0.18,0.42,0.68,1.0);
 uniform vec4 horizon : source_color = vec4(0.65,0.77,0.85,1.0);
+uniform vec4 cloud_tint : source_color = vec4(1.0);
 uniform float cloud_cover = 0.47;
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
@@ -38,7 +42,7 @@ void sky(){
 	float a=smoothstep(cloud_cover,cloud_cover+0.16,q)*smoothstep(0.012,0.10,h);
 	float light=clamp(0.62+2.0*(q-fbm(p+vec2(0.12,-0.09))),0.55,1.0);
 	vec3 cloud=mix(vec3(0.50,0.57,0.65),vec3(1.0,0.97,0.90),light);
-	base=mix(base,cloud,a*0.96);
+	base=mix(base,cloud*cloud_tint.rgb,a*0.96);
 	// Reflections below the horizon pick up the valley floor instead of white sky.
 	float ground = smoothstep(0.0, 0.21, -v.y);
 	vec3 earth = mix(vec3(0.11,0.14,0.10),vec3(0.045,0.046,0.05),abs(v.y));
@@ -92,9 +96,35 @@ func apply(data: RallyRouteData,d: float,weight: float=1.0) -> void:
 	if env==null:
 		return
 	var p := profile_at(data,d)
+	# The sector palette stays continuous when cycling lighting conditions.
+	p.angle = -36.0
+	match mode:
+		LightMode.SUNSET:
+			p.angle = -16.0
+			p.sun = Color("#ffae63")
+			p.sky = p.sky.lerp(Color("#674f89"),0.62)
+			p.horizon = Color("#ffad77")
+			p.fog = Color("#eab19c")
+			p.ambient *= 0.80
+			p.energy *= 1.22
+			p.density *= 1.25
+			p.cloud_cover = 0.52
+		LightMode.OVERCAST:
+			p.angle = -52.0
+			p.sky = Color("#607887")
+			p.horizon = Color("#bac9cb")
+			p.fog = Color("#a4bbc7")
+			p.sun = Color("#dae8ff")
+			p.energy *= 0.32
+			p.ambient *= 1.22
+			p.saturation *= 0.87
+			p.density *= 1.75
+			p.cloud_cover = 0.29
 	if p==last_profile:
 		return
 	last_profile=p
+	sun.rotation_degrees = Vector3(p.angle,-54.0,0.0)
+	cloud_sky.set_shader_parameter("cloud_tint", [Color.WHITE, Color("#ffb888"), Color("#acbcca")][mode])
 	cloud_sky.set_shader_parameter("zenith",p.sky)
 	cloud_sky.set_shader_parameter("horizon",p.horizon)
 	cloud_sky.set_shader_parameter("cloud_cover",p.cloud_cover)

@@ -4,7 +4,8 @@ var route: RallyRoute
 var world: RallyWorld3D
 var player: ArcadeCarController3D
 var camera: RaceCamera3D
-var label: Label
+const HUD = preload("res://presentation/ui/valle_hud.gd")
+var label: HUD
 const ART_PROFILE = preload("res://presentation/tracks/rally/rally_art_profile.gd")
 var art_profile = ART_PROFILE.new()
 var centered := true
@@ -36,6 +37,7 @@ var stream_route: RallyRoute
 var stream_index := -1
 var quality_high := false
 var hud_time := 0.0
+var brake_glow: Array[OmniLight3D] = []
 var frame_peak := 0.0
 var frame_report := 0.0
 var last_sky_distance := -10000.0
@@ -72,6 +74,18 @@ func _ready() -> void:
 	# temporary floating rectangular light markers for this daytime art test.
 	if presenter._visual.has_meta("gt_art_candidate"):
 		_finish_body(presenter._visual)
+		# Local spill on the baked lenses. No floating emissive rectangles.
+		for side: float in [-1.0, 1.0]:
+			var lamp := OmniLight3D.new()
+			lamp.position = Vector3(side*0.54,0.49,1.68)
+			lamp.light_color = Color("#ff2812")
+			lamp.omni_range = 0.53
+			lamp.omni_attenuation = 0.8
+			lamp.shadow_enabled = false
+			lamp.visible = false
+			presenter._visual.add_child(lamp)
+			lamp.position /= presenter._visual.scale
+			brake_glow.append(lamp)
 		for marker in presenter._visual_detail_rig.get_children():
 			if marker is MeshInstance3D:
 				marker.hide()
@@ -83,12 +97,9 @@ func _ready() -> void:
 	_apply_camera()
 	var ui := CanvasLayer.new()
 	add_child(ui)
-	label = Label.new()
-	label.position = Vector2(20, 16)
-	label.add_theme_font_size_override("font_size", 20)
-	label.add_theme_color_override("font_shadow_color", Color.BLACK)
-	label.add_theme_constant_override("shadow_offset_x", 2)
-	label.add_theme_constant_override("shadow_offset_y", 2)
+	label = HUD.new()
+	label.data = route.data
+	label.state = player.state
 	ui.add_child(label)
 	_spawn(5.0)
 	print("VALLE_PLAYTEST_READY length=", route.stage_length(), " segments=", world.segment_count())
@@ -111,6 +122,7 @@ func _apply_camera() -> void:
 
 func _spawn(d: float) -> void:
 	distance = clampf(d, 5.0, route.stage_length()-5.0)
+	label.locate(distance)
 	art_profile.apply(route.data,distance)
 	last_sky_distance=distance
 	_stream(distance,true)
@@ -311,6 +323,10 @@ func _process(delta: float) -> void:
 	if not is_instance_valid(player):
 		return
 	_finish_worker(false)
+	for lamp in brake_glow:
+		if is_instance_valid(lamp):
+			lamp.visible = player.state.brake_input > 0.03
+			lamp.light_energy = player.state.brake_input*1.65
 	frame_peak=maxf(frame_peak,delta*1000.0)
 	frame_report+=delta
 	if frame_report>=5.0:
@@ -327,16 +343,26 @@ func _process(delta: float) -> void:
 		_stream(distance)
 		if full_art:
 			update_lods()
-	hud_time+=delta
-	if not smoke and hud_time>=0.2:
-		hud_time=0.0
-		var sector := route.data.sector_at(distance)
-		label.text = "VALLE ANDINO | %s | %.2f / %.2f km | %.0f km/h\nCámara %s • %s | WASD / flechas • ESP freno • SHIFT turbo\nC: cámara A/B   P: piloto auto   F1–F6: sector   R: recuperar   H: HUD   F8: calidad   ESC: salir\nArte: %s | %s | FPS: %d" % [sector.name,distance/1000.0,route.stage_length()/1000.0,player.speed_kmh,"B centrada" if centered else "A actual","AUTO" if player.autopilot_enabled else "MANUAL","24 modelos de catálogo" if full_art else "paquete no instalado","CALIDAD" if quality_high else "FLUIDEZ",Engine.get_frames_per_second()]
+		if label.visible:
+			label.locate(distance)
+	hud_time += delta
+	if label.visible and hud_time >= 1.0/30.0:
+		hud_time = 0.0
+		label.automatic = player.autopilot_enabled
+		if label.help:
+			label.debug_text = "%s · %s · %s · %d FPS · %d modelos" % [ART_PROFILE.NAMES[art_profile.mode],"B" if centered else "A", "Calidad" if quality_high else "Fluidez", Engine.get_frames_per_second(), catalogs.size()]
+		label.queue_redraw()
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
 	match event.physical_keycode:
+		KEY_F7:
+			art_profile.mode = (art_profile.mode+1)%ART_PROFILE.NAMES.size()
+			art_profile.apply(route.data,distance)
+		KEY_F9:
+			label.help = not label.help if label.visible else true
+			label.visible = true
 		KEY_F8:
 			quality_high=not quality_high
 			_apply_quality()

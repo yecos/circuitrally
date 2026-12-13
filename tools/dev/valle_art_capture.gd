@@ -1,5 +1,5 @@
 extends SceneTree
-## Capture actual playtest from the race camera, without HUD or post-processing.
+## Race camera. Optional --hud and distance:mode (0 day, 1 sunset, 2 overcast).
 func _initialize() -> void:
 	call_deferred("run")
 func run() -> void:
@@ -11,16 +11,22 @@ func run() -> void:
 	root.add_child(stage)
 	current_scene=stage
 	stage.player.input_enabled=false
-	stage.label.hide()
+	stage.label.visible = args.has("--hud")
+	args.erase("--hud")
 	var distances: Array = args.slice(1) if args.size()>1 else ["5","5300","10310","14200","22000","24985"]
 	for d in distances:
-		stage._spawn(float(d))
+		var parts := str(d).split(":")
+		var metres := float(parts[0])
+		stage.art_profile.mode = int(parts[1]) if parts.size()>1 else 0
+		stage._spawn(metres)
 		stage.player.reset_physics_interpolation()
 		for i in range(15):
 			await process_frame
 		await RenderingServer.frame_post_draw
 		var img := root.get_texture().get_image()
-		var path := "%s/%05d.png" % [folder,int(float(d))]
+		var path := "%s/%05d.png" % [folder,int(metres)]
+		if parts.size()>1:
+			path = "%s/%05d-%s.png" % [folder,int(metres),parts[1]]
 		var result := img.save_png(path)
 		print("VALLE_ART_CAPTURE ",path," result=",result)
 		assert(result==OK)

@@ -111,12 +111,13 @@ void vertex() {
 }
 void fragment() {
 	vec2 p = world_pos.xz;
-	float grain = hash21(floor(p * 34.0));
+	float fade = 1.0-smoothstep(0.018,0.11,length(fwidth(p)));
+	float grain = mix(0.5, hash21(floor(p*34.0)),fade);
 	float stones = smoothstep(0.77, 0.96, noise2(p * 12.0 + 3.0));
 	float patches = fbm(p * 0.35);
 	vec3 base = mix(vec3(0.085, 0.075, 0.062), vec3(0.15, 0.135, 0.11), patches);
 	base *= 0.82 + grain * 0.14 + noise2(p*1.7)*0.19;
-	base = mix(base, vec3(0.22, 0.21, 0.19), stones * 0.5);
+	base = mix(base, vec3(0.22, 0.21, 0.19), stones * 0.75 * fade);
 	ALBEDO = base * mix(1.0, 0.62, wetness);
 	ROUGHNESS = mix(0.96, 0.4, wetness);
 }
@@ -231,9 +232,24 @@ void fragment() {
 """)
 
 static func _line(color_name: String) -> Material:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color("#f2f0e6") if color_name == "white" else Color("#e8b521")
-	material.roughness = 0.62
+	var material := _shader("""
+shader_type spatial;
+uniform vec4 pigment : source_color;
+varying vec2 metres;
+//NOISE
+void vertex() {
+	metres = (MODEL_MATRIX*vec4(VERTEX,1.0)).xz;
+}
+void fragment() {
+	float fade = 1.0-smoothstep(0.025,0.12,length(fwidth(metres)));
+	float age = noise2(metres*1.8);
+	float chips = smoothstep(0.60,0.89,noise2(metres*19.0)+0.25*age);
+	float wear = 0.06+0.15*age+0.58*chips*fade;
+	ALBEDO = mix(pigment.rgb,vec3(0.025,0.027,0.030),wear);
+	ROUGHNESS = 0.59+0.32*wear;
+}
+""")
+	material.set_shader_parameter("pigment",Color("#f2f0e6") if color_name == "white" else Color("#e8b521"))
 	return material
 
 static func _tunnel_light() -> Material:
