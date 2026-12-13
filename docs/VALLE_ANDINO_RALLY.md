@@ -13,7 +13,7 @@ Primer escenario principal de Circuit Rally: una ruta de montaña de punto a pun
 | F4B Colisiones y barreras de la ruta abierta | #43 | niyes112 (jugabilidad) | Pendiente |
 | F5 Streaming de segmentos | #44 | integración | Hecha: `RallyStreamer` con capas para mallas y colisiones |
 | F6 Carreras de punto a punto | #45 | niyes112 (jugabilidad) | Pendiente |
-| F7 Rally Track Studio y minimapa | #46 | integración | Pendiente. Hoy: informe e imagen por línea de comandos |
+| F7 Rally Track Studio y minimapa | #46 | integración | Hecha: inspección (sin edición visual) |
 | F8 Catálogos de assets | #47 | yecos (arte) | Pendiente |
 | F9 Copiloto | #48 | integración + arte | Pendiente. Los datos (curvas, eventos) ya existen |
 | F10 Vehículos GT, pruebas y optimización | #49 | integración | Pendiente. Depende de PR #51 |
@@ -129,7 +129,7 @@ Y por ruta: `sectors`, `curves` (inicio, fin, tipo, sentido, radio, ángulo), `e
 
 ### Editar el trazado
 
-Hasta que exista Rally Track Studio (#46), se edita el JSON y se comprueba con el informe:
+Se edita el JSON, se comprueba con el informe y se revisa en Rally Track Studio (`rally.sh track-studio`), que vuelve a generar la ruta al abrirse:
 
 - **Añadir o quitar una curva:** insertar o borrar un elemento. Si la longitud del sector cambia, el generador ajusta sus rectas; el informe muestra el ajuste.
 - **Modificar una curva:** cambiar radio o ángulo. `spiral` fija la longitud de las clotoides.
@@ -137,7 +137,7 @@ Hasta que exista Rally Track Studio (#46), se edita el JSON y se comprueba con e
 - **Ancho, superficie y marcas:** opciones `w`, `surface` y `flags` del elemento.
 - **Una recta que no debe cambiar** (salida, puentes): `"fixed": true`.
 
-El validador detecta pendientes excesivas, intersecciones (dos tramos alejados en el recorrido a menos de su ancho más 6 m en planta, salvo puente o túnel con 7 m de separación vertical) y discontinuidades. Track Studio (#46) añadirá la edición visual sobre estos mismos datos.
+El validador detecta pendientes excesivas, intersecciones (dos tramos alejados en el recorrido a menos de su ancho más 6 m en planta, salvo puente o túnel con 7 m de separación vertical) y discontinuidades. La edición visual en Track Studio queda pendiente: hoy solo inspecciona.
 
 ## Auditoría (F1)
 
@@ -320,9 +320,27 @@ Los tramos cortos son ventanas de la misma ruta: `{inicio_m, fin_m, sentido}`.
 
 Propuesta de contrato para niyes112 (`RaceState` o un `StageState` nuevo): `stage_distance`, `distance_covered`, `distance_remaining` (m), `checkpoint_index`, `split_times` (s), `penalty_time` (s), `wrong_way` (bool). Los checkpoints salen de los sectores y de los kilómetros. El sentido inverso necesita que `RallyRoute` invierta distancias, peraltes y lados; queda para F6.
 
-### F7 — Rally Track Studio (#46)
+### F7 — Rally Track Studio (#46) — hecha
 
-Escena `scenes/development/rally_track_studio.tscn`, abierta con `rally.sh track-studio`: vista cenital y vuelo libre, sectores, segmentos activos, perfil, pendientes, curvas, checkpoints y colisiones; teletransporte a cualquier km con los `spawn_points`; iluminación; medición. El minimapa se dibuja desde `positions`, como hace hoy el informe.
+`scripts/dev/rally.sh track-studio` (o `rally.ps1 track-studio`, o la skill `/track-studio`) abre `scenes/development/rally_track_studio.tscn`. Genera la ruta, monta el terreno lejano y carga con `RallyStreamer` los segmentos que rodean la cámara. No usa gameplay ni física.
+
+| Qué | Cómo |
+| --- | --- |
+| Vuelo libre | Botón derecho para mirar, WASD, Q/E para bajar y subir, Mayús para ir más rápido, rueda para la velocidad |
+| Vista cenital | T o la casilla: cámara ortográfica a 1,5 km sin niebla; WASD desplaza, la rueda acerca |
+| Ir a un punto | Campo de km, botones de salida, sectores y meta, ±500 m (Re Pág / Av Pág), o pulsar en el minimapa o el perfil |
+| Información | km, sector y bioma, altitud, pendiente, radio, peralte, ancho, superficie, marcas y altura de la cámara |
+| Capas | Sectores (postes y nombres), segmentos de 500 m, curvas (tipo, sentido, radio y ángulo) y salidas |
+| Minimapa | Recorrido coloreado por sector, túneles en gris, puentes en blanco, segmentos montados resaltados y posición de la cámara |
+| Perfil | Altitud con la pendiente por colores (verde < 4 %, amarillo, naranja, rojo > 10 %) y la posición actual |
+| Iluminación | Momentos del día de `WeatherState` y lluvia |
+| Rendimiento | fps, llamadas de dibujo, primitivas, segmentos montados y en cola, tiempos de montaje y preparación; «Medir 5 s» da media, p99 y máximo |
+
+Los controles de paso los define F6 (#45): hasta entonces se ven los cortes de sector. Las colisiones las añade F4B (#43): el panel lo indica.
+
+Prueba: `tests/integration/rally_track_studio_smoke.gd` (unos 30 s). Teletransporta a cinco puntos y comprueba que su segmento está cargado. También comprueba la información del sector (Cumbre), el clic en el minimapa, la vista cenital, las capas, la iluminación, la medición y que no queden nodos huérfanos.
+
+Pendiente: editar el trazado desde la escena (mover curvas o puntos de elevación y guardar el JSON).
 
 ### F8 — Assets (#47)
 
