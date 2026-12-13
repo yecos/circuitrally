@@ -14,6 +14,7 @@
 
 ### Añadido
 - Valle Andino Rally, fase 2 (#40): ruta de punto a punto de 25.000 m medidos en 3D, seis sectores, 120 curvas, de 1.450 a 2.300 m. Se genera de forma determinista desde `core/track_data/rally/valle_andino.json` y se conduce con la física actual (16:57 con el piloto automático). Aún sin mallas ni colisiones: ver `docs/VALLE_ANDINO_RALLY.md`.
+- Rally Track Studio (#46): `rally.sh track-studio` abre una escena para inspeccionar Valle Andino. Permite volar y ver la ruta desde arriba, ir a cualquier km y ver sectores, curvas, minimapa, perfil de pendientes, iluminación y medidas de rendimiento.
 - Valle Andino Rally, fase 5 (#44): `RallyStreamer` carga y libera los segmentos alrededor del jugador y los rivales. Prepara las mallas en hilos y las monta repartidas entre fotogramas, sin tirones medidos al cruzar segmentos. Capas separadas para mallas y colisiones (`SegmentStreamLayer`).
 - Valle Andino Rally, fase 4A (#42): mallas de la ruta por segmentos de 500 m, sin costuras. Incluye calzada con su superficie (asfalto, adoquín, grava), arcenes, marcas viales colombianas, puentes con pilas, túneles iluminados, ríos y terreno por teselas en tres detalles más el horizonte. Todo con materiales procedurales.
 - Valle Andino Rally, fase 3 (#41): terreno determinista adaptado a la carretera, con taludes, muros, precipicios, tres ríos bajo los puentes, montaña sobre los túneles y plataformas para edificios. Lo comparten la física y las futuras mallas.
