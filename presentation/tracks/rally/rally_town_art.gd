@@ -1,0 +1,217 @@
+extends RefCounted
+## Authored village precincts on the existing terrain platforms. Visual only.
+const STONE := Color("#a5947c")
+const PLASTER := Color("#e1d1b4")
+const IRON := Color("#303b3d")
+const WOOD := Color("#78513c")
+const GREEN := Color("#355928")
+const FLOWERS := [Color("#c93d62"),Color("#a16ac6"),Color("#d49d35"),Color("#5688bc")]
+var route: RallyRoute
+var groups := {}
+var rng := RandomNumberGenerator.new()
+
+static func build(r: RallyRoute,parent: Node3D,index: int,asset_loader: Callable) -> Dictionary:
+	var builder := new()
+	builder.route=r
+	builder.rng.seed=112358+index
+	return builder._build(parent,index,asset_loader)
+
+func _box(p: Vector3,size: Vector3,c: Color,b:=Basis.IDENTITY,kind:="box") -> void:
+	var key := kind+":"+c.to_html(false)
+	if not groups.has(key):
+		groups[key]=[]
+	groups[key].append(Transform3D(b.scaled_local(size),p))
+
+func _basis(f: Dictionary) -> Basis:
+	var v: Vector3=f.forward
+	v=Vector3(v.x,0,v.z).normalized()
+	return Basis(v.cross(Vector3.UP),Vector3.UP,-v).orthonormalized()
+
+func _ground(p: Vector3) -> Vector3:
+	p.y=route.terrain_height(p)
+	return p
+
+func _clear(p: Vector3,radius: float) -> bool:
+	for i in route.data.samples_near(p.x,p.z,radius+15.0):
+		var q: Vector3=route.data.positions[i]
+		if Vector2(p.x-q.x,p.z-q.z).length()<float(route.data.widths[i])*0.5+RallyRoute.SHOULDER+radius+0.2:
+			return false
+	return true
+
+func _flowerbed(p: Vector3,b: Basis,width: float) -> void:
+	_box(p+Vector3.UP*0.19,Vector3(width,0.38,0.9),STONE,b)
+	_box(p+Vector3.UP*0.39,Vector3(width-0.10,0.12,0.8),Color("#463c2a"),b)
+	for i in range(int(width*7.0)):
+		var x:=rng.randf_range(-width*0.43,width*0.43)
+		var z:=rng.randf_range(-0.27,0.27)
+		var q:=p+b.x*x+b.z*z+Vector3.UP*0.56
+		_box(q,Vector3(0.37,0.38,0.38),GREEN,b,"sphere")
+		_box(q+Vector3.UP*0.20,Vector3(0.21,0.17,0.22),FLOWERS[rng.randi_range(0,3)],b,"sphere")
+
+func _lamp(p: Vector3,b: Basis) -> void:
+	_box(p+Vector3.UP*0.12,Vector3(0.35,0.24,0.35),STONE,b,"cylinder")
+	_box(p+Vector3.UP*1.55,Vector3(0.09,3.1,0.09),IRON,b,"cylinder")
+	_box(p+Vector3.UP*3.12,Vector3(0.28,0.39,0.28),Color("#f4d7a0"),b)
+	_box(p+Vector3.UP*3.37,Vector3(0.39,0.14,0.39),IRON,b,"cone")
+
+func _bench(p: Vector3,b: Basis) -> void:
+	for x: float in [-0.72,0.72]:
+		_box(p+b.x*x+Vector3.UP*0.24,Vector3(0.12,0.48,0.55),IRON,b)
+		_box(p+b.x*x+b.z*0.23+Vector3.UP*0.68,Vector3(0.08,0.55,0.08),IRON,b)
+	for z: float in [-0.19,0.0,0.19]:
+		_box(p+b.z*z+Vector3.UP*0.48,Vector3(1.75,0.09,0.14),WOOD,b)
+	for y: float in [0.73,0.90]:
+		_box(p+b.z*0.25+Vector3.UP*y,Vector3(1.75,0.13,0.08),WOOD,b)
+
+func _fountain(p: Vector3,b: Basis) -> void:
+	_box(p+Vector3.UP*0.14,Vector3(5.0,0.28,5.0),STONE,b,"cylinder")
+	_box(p+Vector3.UP*0.33,Vector3(4.55,0.22,4.55),PLASTER,b,"cylinder")
+	_box(p+Vector3.UP*0.46,Vector3(4.05,0.06,4.05),Color("#4e8992"),b,"water")
+	_box(p+Vector3.UP*0.82,Vector3(0.85,0.9,0.85),STONE,b,"cylinder")
+	_box(p+Vector3.UP*1.30,Vector3(2.4,0.25,2.4),PLASTER,b,"cylinder")
+	_box(p+Vector3.UP*1.44,Vector3(2.05,0.05,2.05),Color("#4e8992"),b,"water")
+	_box(p+Vector3.UP*1.77,Vector3(0.45,0.7,0.45),STONE,b,"cylinder")
+	_box(p+Vector3.UP*2.12,Vector3(0.30,0.30,0.30),PLASTER,b,"sphere")
+
+func _platform(pf: Dictionary,asset_loader: Callable,parent: Node3D) -> bool:
+	var xy: Vector2=pf.center
+	var p:=Vector3(xy.x,float(pf.height),xy.y)
+	var f:=route.data.sample_at(float(pf.distance))
+	var b:=_basis(f)
+	var is_church:=str(pf.name)=="iglesia"
+	var w:=float(pf.half_across)*2.0-3.0
+	var l:=float(pf.half_along)*2.0-3.0
+	# The platforms already exist in the terrain. Only dress safe tiles.
+	for x in range(-int(w/2),int(w/2),2):
+		for z in range(-int(l/2),int(l/2),2):
+			var q:=p+b.x*(x+1.0)+b.z*(z+1.0)
+			if _clear(q,1.45):
+				_box(q+Vector3.UP*0.06,Vector3(1.98,0.12,1.98),STONE.lerp(PLASTER,rng.randf_range(0.25,0.65)),b,"pavers")
+	if is_church:
+		var side:=float(pf.side)
+		var center:=p+b.x*side*3.0
+		if not _clear(center,8.0):
+			return false
+		var mesh: Mesh=asset_loader.call("town_church",0)
+		if mesh!=null:
+			var church:=MeshInstance3D.new()
+			church.name="PuebloChurch"
+			church.mesh=mesh
+			var toward: Vector3=-b.x*side
+			church.transform=Transform3D(Basis(Vector3.UP,atan2(-toward.x,-toward.z)),center+Vector3.UP*0.45)
+			parent.add_child(church)
+			_box(center+Vector3.UP*0.24,Vector3(12.0,0.48,15.0),STONE,b)
+		for i in range(3):
+			_box(center-b.x*side*(6.6+i*0.65)+Vector3.UP*(0.18-i*0.04),Vector3(0.75,0.36-i*0.08,8.0),STONE,b)
+	else:
+		if _clear(p,3.0):
+			_fountain(p+Vector3.UP*0.13,b)
+	for z: float in [-16.0,-10.0,10.0,16.0]:
+		for x: float in [-7.0,7.0]:
+			var q:=p+b.x*x+b.z*z+Vector3.UP*0.13
+			if _clear(q,2.0):
+				_flowerbed(q,b,2.4)
+				_lamp(q+b.z*1.4,b)
+				if not is_church:
+					_bench(q+b.z*(-1.5),b)
+	return true
+
+func _build(parent: Node3D,index: int,asset_loader: Callable) -> Dictionary:
+	var seg: Dictionary=route.data.segments[index]
+	var start:=float(seg.start)
+	var end:=float(seg.end)
+	var count:=0
+	var node:=Node3D.new()
+	node.name="TownArt"
+	parent.add_child(node)
+	# Paved sidewalks follow the existing verge, with each section matching terrain height.
+	var d:=maxf(3.0,ceilf(start/3.0)*3.0)
+	while d<minf(end,1200.0)-2.0:
+		var f:=route.data.sample_at(d)
+		if int(f.flags)&RallyRouteData.FLAG_URBAN and absf(d-22.0)>3.0:
+			var b:=_basis(f)
+			for side: float in [-1.0,1.0]:
+				var p: Vector3=f.point
+				p=_ground(p+b.x*side*(float(f.width)*0.5+RallyRoute.SHOULDER+1.5))
+				if _clear(p,1.05):
+					var slope:=absf(route.terrain_height(p+b.z*1.4)-route.terrain_height(p-b.z*1.4))
+					if slope<0.65:
+						_box(p-Vector3.UP*0.23,Vector3(1.9,0.86,2.98),STONE,b,"pavers")
+						_box(p-b.x*side*0.93-Vector3.UP*0.14,Vector3(0.16,0.95,2.98),PLASTER,b)
+						count+=1
+					if int(d)%21==0:
+						var q:=_ground(p+b.x*side*1.8)
+						if _clear(q,0.65):
+							_lamp(q,b)
+					if int(d)%24==0 and d>65.0 and not int(f.flags)&RallyRouteData.FLAG_SPECTATORS:
+						var q:=_ground(p+b.x*side*1.55)
+						if _clear(q,1.4):
+							_flowerbed(q,b*Basis(Vector3.UP,PI/2),2.2)
+		d+=3.0
+	var precincts:=0
+	for pf: Dictionary in route.terrain.platforms:
+		var at:=float(pf.distance)
+		if at>=start and at<end and str(pf.name) in ["iglesia","plaza_principal"]:
+			if _platform(pf,asset_loader,node):
+				precincts+=1
+	for key: String in groups:
+		var parts:=key.split(":")
+		var mesh: PrimitiveMesh
+		match parts[0]:
+			"sphere":
+				var m:=SphereMesh.new()
+				m.radius=0.5
+				m.height=1.0
+				m.radial_segments=8
+				m.rings=4
+				mesh=m
+			"cylinder","water","cone":
+				var m:=CylinderMesh.new()
+				m.top_radius=0.0 if parts[0]=="cone" else 0.5
+				m.bottom_radius=0.5
+				m.height=1.0
+				m.radial_segments=24
+				mesh=m
+			_:
+				var m:=BoxMesh.new()
+				m.size=Vector3.ONE
+				mesh=m
+		var mat:=StandardMaterial3D.new()
+		mat.albedo_color=Color("#"+parts[1])
+		mat.roughness=0.24 if parts[0]=="water" else 0.89
+		if parts[0]=="pavers":
+			var shader:=Shader.new()
+			shader.code="""shader_type spatial;
+			uniform vec4 stone : source_color;
+			varying vec3 wp;
+			void vertex(){wp=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;}
+			float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+			void fragment(){
+				vec2 g=wp.xz/vec2(0.32,0.22);
+				g.x+=mod(floor(g.y),2.0)*0.5;
+				vec2 f=fract(g);
+				float edge=min(min(f.x,1.0-f.x),min(f.y,1.0-f.y));
+				float joint=1.0-smoothstep(0.025,0.065,edge);
+				joint*=1.0-smoothstep(0.2,0.6,max(fwidth(g.x),fwidth(g.y)));
+				float tone=0.72+0.30*h(floor(g));
+				ALBEDO=mix(stone.rgb*tone,vec3(0.18,0.14,0.10),joint*0.7);
+				ROUGHNESS=0.92;
+			}"""
+			var pavement:=ShaderMaterial.new()
+			pavement.shader=shader
+			pavement.set_shader_parameter("stone",Color("#9b8d78"))
+			mesh.material=pavement
+		else:
+			mesh.material=mat
+		var ts: Array=groups[key]
+		var mm:=MultiMesh.new()
+		mm.transform_format=MultiMesh.TRANSFORM_3D
+		mm.mesh=mesh
+		mm.instance_count=ts.size()
+		for i in range(ts.size()):
+			mm.set_instance_transform(i,ts[i])
+		var mi:=MultiMeshInstance3D.new()
+		mi.multimesh=mm
+		node.add_child(mi)
+	print("VALLE_TOWN ",index," sidewalks=",count," precincts=",precincts)
+	return {"sidewalks":count,"precincts":precincts}

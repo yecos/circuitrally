@@ -84,3 +84,9 @@ Comprueba carga de los seis sectores y último segmento, cambio A/B y movimiento
 - Carteles de sector sujetos a comprobación de espacio: solo se confirmó el de Pueblo Andino; los demás necesitan emplazamiento manual.
 - Prueba de decoración: 50 segmentos, 2 pórticos, 11 zonas de público, 2 parques de asistencia, 18 señales de kilometraje y 2026 piezas. Capturas de cámara B para revisar salida, curva del pueblo y bosque.
 - Pendiente: arquitectura modular variada y plaza real, vegetación más natural, roca de alta calidad, iluminación y modelos de público definitivos. Los referentes son metas artísticas, no capturas del juego. No se midieron FPS de conducción.
+
+## V6 — Pueblo Andino, primer escenario dirigido
+- Dos conjuntos urbanos sobre plataformas ya definidas: iglesia (km 0,300) y plaza principal (km 0,450). Iglesia del catálogo en LOD0, basamento, escalinata; plaza con fuente de dos niveles, superficies adoquinadas, jardines, bancas y faroles.
+- Andenes modulares en la zona urbana inicial hasta km 1,2, siguiendo el terreno, con bordillos y material procedural de pavimento. Se excluye la base del pórtico y se reserva espacio para las dos plazas en la dispersión de modelos. Se desactiva el pasto procedural en calles urbanas.
+- Prueba `godot --headless --path . --script tests/presentation/rally_town_art_smoke.gd`: 688 módulos de andén, dos conjuntos y nodo de iglesia. Capturas reales en km 0,005, 0,265 y 0,420 con catálogo completo.
+- Pendiente: uniones de andenes, muros de apoyo y altura visual en taludes, completar continuidad de fachadas y jardines, mejorar composición de plaza y fuente (agua estática), modelos de público y alumbrado de mayor calidad, pruebas de FPS y conducción. Todo el mobiliario nuevo es visual; sin nuevas colisiones. No se alteró el trazado ni controlador. No hay integración con rivales en esta rama.

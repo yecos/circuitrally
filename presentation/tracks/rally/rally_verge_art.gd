@@ -43,7 +43,7 @@ static func build(route: RallyRoute,parent: Node3D,index: int) -> int:
 	while d<float(seg.end)-2.0:
 		var f := route.data.sample_at(d)
 		var flags := int(f.flags)
-		if not (flags&(RallyRouteData.FLAG_BRIDGE|RallyRouteData.FLAG_TUNNEL)):
+		if not (flags&(RallyRouteData.FLAG_BRIDGE|RallyRouteData.FLAG_TUNNEL|RallyRouteData.FLAG_URBAN)):
 			var right: Vector3=f.right
 			right=Vector3(right.x,0,right.z).normalized()
 			for side: float in [-1.0,1.0]:

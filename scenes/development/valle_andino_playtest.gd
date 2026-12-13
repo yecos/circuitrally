@@ -24,6 +24,7 @@ var smoke_time := 0.0
 var smoke_start := Vector3.ZERO
 const EVENT_DRESSING = preload("res://presentation/tracks/rally/rally_event_dressing.gd")
 var event_counts := {}
+const TOWN_ART = preload("res://presentation/tracks/rally/rally_town_art.gd")
 const VERGE_ART = preload("res://presentation/tracks/rally/rally_verge_art.gd")
 var safety_counts := {}
 var fallback_safety_meshes := {}
@@ -107,6 +108,8 @@ func _stream(d: float) -> void:
 			_decorate_safety(node, s)
 			event_counts[s] = EVENT_DRESSING.build(route,node,s)
 			VERGE_ART.build(route,node,s)
+			if full_art and s<3:
+				TOWN_ART.build(route,node,s,mesh_for)
 			built[s] = true
 	for s: int in built.keys():
 		if s < index-1 or s > index+2:
@@ -298,8 +301,6 @@ func decorate(parent: Node3D,idx: int) -> void:
 				1:
 					if int(d/8.0)%5!=0:
 						var building := "town_shop_ochre" if rng.randf()<0.25 else "town_house_teal"
-						if idx==0 and d>95.0 and d<104.0 and side==1:
-							building="town_church"
 						place(groups,f,side,building,6.7,1,1.0,true)
 						if idx<3:
 							place(groups,f,side,building,15.5,1,1.0,true)
@@ -399,7 +400,7 @@ func place(groups: Dictionary,f: Dictionary,side: int,asset: String,offset: floa
 		if str(ev.type)=="spectators" and float(f.distance)>=float(ev.start)-5.0 and float(f.distance)<=float(ev.end)+5.0 and offset<14.0:
 			return
 	for pf: Dictionary in route.terrain.platforms:
-		if str(pf.name) not in ["parque_asistencia_salida","parque_cerrado_meta"]:
+		if str(pf.name) not in ["parque_asistencia_salida","parque_cerrado_meta","iglesia","plaza_principal"]:
 			continue
 		var delta := Vector2(pos.x,pos.z)-(pf.center as Vector2)
 		var axis: Vector2 = pf.axis
