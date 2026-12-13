@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [base, sin-audio, cierre-audio, espera-larga]
+        variant: [base, sin-play, sin-escribir, sonido-fijo]
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
