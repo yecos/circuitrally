@@ -14,11 +14,11 @@ presentation/  ──lee──▶  core/contracts/  ◀──escribe──  game
 
 | Carpeta | Responsable | Contenido |
 | --- | --- | --- |
-| `core/contracts/` | Ambos | `VehicleState`, `RaceState`, `WeatherState`. Ver [CONTRACTS.md](CONTRACTS.md) |
+| `core/contracts/` | Ambos | `VehicleState`, `RaceState`, `WeatherState` y `SegmentStreamLayer`. Ver [CONTRACTS.md](CONTRACTS.md) |
 | `core/track_data/` | Ambos | `TrackSpline`: trazado, peralte, boxes, sectores y posición de barreras. `TerrainProfile`: altura del terreno |
 | `core/track_data/rally/` | Ambos | Rutas de punto a punto: `RallyRouteBuilder` genera `RallyRouteData` desde un diseño JSON, `RallyRouteValidator` lo comprueba, `RallyTerrain` da la altura del terreno adaptado a la carretera y `RallyRoute` lo ofrece todo con la interfaz de `TrackSpline`. Ver [VALLE_ANDINO_RALLY.md](VALLE_ANDINO_RALLY.md) |
 | `core/game_state/` | Ambos | `WeatherController`: hora, lluvia y agua en la pista |
-| `core/integration/` | Ambos | `demo_world.gd`: escena principal. `TrackAssembly`: une un circuito con sus colisiones y mallas. `HermesRuntimeBridge`: control externo por TCP local |
+| `core/integration/` | Ambos | `demo_world.gd`: escena principal. `TrackAssembly`: une un circuito con sus colisiones y mallas. `RallyStreamer`: carga y libera por segmentos las capas de una ruta de punto a punto. `HermesRuntimeBridge`: control externo por TCP local |
 | `gameplay/vehicles/` | niyes112 | `ArcadeCarController3D`: conducción, transmisión, colisiones, daños y consumos |
 | `gameplay/opponents/` | niyes112 | `AIRacer3D`: decisiones de los rivales sobre la misma física |
 | `gameplay/race/` | niyes112 | `RaceManager3D`: formación, salida, vueltas, tiempos y posiciones |

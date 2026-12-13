@@ -11,7 +11,7 @@ Primer escenario principal de Circuit Rally: una ruta de montaña de punto a pun
 | F3 Terreno adaptado a la carretera | #41 | yecos (integración) | Hecha: `RallyTerrain`, compartido por física y mallas |
 | F4A Mallas de carretera y terreno por segmento | #42 | yecos (arte) | Hecha: `RallyWorld3D` en `presentation/tracks/rally/` |
 | F4B Colisiones y barreras de la ruta abierta | #43 | niyes112 (jugabilidad) | Pendiente |
-| F5 Streaming de segmentos | #44 | integración | Pendiente |
+| F5 Streaming de segmentos | #44 | integración | Hecha: `RallyStreamer` con capas para mallas y colisiones |
 | F6 Carreras de punto a punto | #45 | niyes112 (jugabilidad) | Pendiente |
 | F7 Rally Track Studio y minimapa | #46 | integración | Pendiente. Hoy: informe e imagen por línea de comandos |
 | F8 Catálogos de assets | #47 | yecos (arte) | Pendiente |
@@ -262,16 +262,47 @@ Vistas: `chase` (detrás del coche), `side` y `aerial`. Sin distancias, hace onc
 
 Las colisiones (guardarraíles, muros, barreras sobre precipicios) se generan de las marcas `guard_*`, `wall_*` y `cliff_*`. Son de jugabilidad.
 
-### F5 — Streaming (#44)
+### F5 — Streaming (#44) — hecha
 
-Administrador en `core/integration/`:
+`RallyStreamer` (`core/integration/rally_streamer.gd`) carga y libera los 50 segmentos. Trabaja con capas (`SegmentStreamLayer`, ver [CONTRACTS.md](CONTRACTS.md#capas-de-streaming)): hoy, las mallas de F4A (`RallyVisualLayer`); las colisiones de F4B (#43) se añadirán como otra capa, sin cambiar el administrador.
 
-- Activos: el segmento del jugador, 2 por delante y 1 por detrás; precarga de más segmentos por delante según la velocidad (distancia = velocidad × 8 s).
-- Carga en hilo (`ResourceLoader.load_threaded_request` o construcción con `WorkerThreadPool`) y añadido al árbol repartido entre fotogramas para no congelar.
-- Mallas y colisiones por separado: las colisiones se mantienen en los segmentos de rivales y vehículos activos aunque no se vean.
-- Liberación con `queue_free` diferido y comprobación de huérfanos (el repositorio ya tuvo fugas de recursos, #31).
+```gdscript
+var world := RallyWorld3D.attach(route)
+world.build_base()                       # pantalla de carga, ~4,5 s
+var streamer := RallyStreamer.new()
+add_child(streamer)
+streamer.setup(route)
+streamer.add_layer(RallyVisualLayer.create(world))
+streamer.add_layer(capa_de_colisiones)
+streamer.focus.append(coche_del_jugador)
+streamer.rivals.append_array(coches_rivales)
+streamer.load_now()                      # la ventana inicial, bloqueando
+```
 
-**Origen flotante: no es necesario para este mapa.** La ruta cabe en 9,5 × 9,1 km con la salida en el origen. A 9.500 m, la precisión de `float` de 32 bits es de ~1 mm, suficiente para física y render. Si hiciera falta, centrar la ruta en su caja envolvente reduce la distancia máxima a ~4,8 km (0,5 mm) sin coste. Se revisará con futuras rutas más largas.
+Usa `add_layer()`. Una variable local `Array[SegmentStreamLayer]` en el script que llama hace que Godot 4.7 deje los scripts vivos al salir (`resources still in use at exit`, que `test.sh` cuenta como fallo), aunque esa línea no se ejecute.
+
+**Ventana.** Por cada jugador se cargan los segmentos desde `behind_segments` (1) por detrás hasta `ahead_segments` (2) por delante, más lo que recorre en `lookahead_seconds` (8 s) a su velocidad, estimada con la distancia recorrida. Las capas con `follows_rivals` añaden el segmento de cada rival y el siguiente. Un segmento se libera cuando queda a más de `keep_margin` (1) segmentos de la ventana; así no se carga y descarga al ir y venir por un borde. La ventana se recalcula cada `update_interval` (0,1 s). Todas las distancias son propiedades exportadas.
+
+**Prioridad y carga.** Primero lo que está delante del jugador, de cerca a lejos; después, lo que queda detrás. Se preparan hasta `max_workers` (2) segmentos a la vez en `WorkerThreadPool`. Los hilos dejan el resultado en una bandeja con cerrojo; el resto del estado solo lo toca el hilo principal. Se monta como mucho `commits_per_frame` (1) segmento por fotograma. Lo preparado que deja de hacer falta se descarta sin montarlo. Al salir del árbol, el administrador espera a sus tareas: ningún hilo sigue leyendo la ruta después de liberarla.
+
+**Seguridad en hilos.** Las consultas de `RallyRouteData` y `RallyTerrain` solo leen. Lo único que se creaba la primera vez que se usaba (el índice espacial de la ruta y la caché de materiales) se prepara en `prepare_threads()`, en el hilo principal.
+
+**Medido** (`tests/integration/rally_streaming_smoke.gd`, sin ventana, cuatro ejecuciones): un coche a 252 km/h cruza la escalera de horquillas (km 8,4 → 10,9) en tiempo real.
+
+| | Resultado |
+| --- | --- |
+| Fotogramas con el segmento del coche sin montar | 0 |
+| Trabajo del administrador por fotograma, máximo | 0,85–2,1 ms |
+| Montaje de un segmento, máximo | 0,5 ms |
+| Mayor intervalo entre fotogramas | 7–9 ms |
+| Preparación de un segmento en un hilo, máximo | 1,6 s |
+| Segmentos de mallas montados a la vez, máximo | 6 |
+
+Además, el rival parado en el km 20 conserva su capa de colisiones (de prueba) y no carga mallas. Al terminar no quedan nodos huérfanos.
+
+Con render real (`tools/dev/rally_stream_drive.gd`, RTX 3060, km 8 → 10,5 a 45 m/s): 0 fotogramas sin segmento; montaje de un segmento, como mucho 1,8 ms; hasta 360 llamadas de dibujo y 588.000 primitivas por fotograma. **No es una medida de 1080p:** el gestor de ventanas encajó la ventana en 461 × 510 y el render fue a 1280 × 720. Hubo un pico aislado de 81 ms a los 130 m de empezar, probablemente la primera compilación de los shaders (no se ha confirmado). El rendimiento a 1080p y 60 fps se mide en F10.
+
+**Origen flotante: no hace falta.** La ruta cabe en 9,5 × 9,1 km con la salida en el origen. A 9.500 m del origen, un `float` de 32 bits tiene una precisión de ~1 mm (2⁻¹⁰ m), suficiente para física y render. Si una ruta futura fuera más larga, centrarla en su caja envolvente reduce la distancia máxima a la mitad sin coste; el origen flotante solo merecería la pena por encima de ~30 km del origen (precisión de 2 mm).
 
 ### F6 — Carreras de punto a punto (#45)
 
@@ -308,6 +339,7 @@ Integrar los cuatro GT de PR #51 conservando pivotes, materiales y LOD. Ajustes 
 ## Pruebas
 
 - `tests/integration/rally_route_smoke.gd`: longitud 3D y de cada sector (±1 m), Curve3D como medida independiente, altitudes, curvas, horquillas, anchos, eventos, 50 segmentos contiguos, determinismo, consultas de `RallyRoute` cada 25 m (distancia, en pista, altura de calzada), ruta abierta sin vuelta, y dos conducciones con la física actual: horquillas del km 8,6 en subida y descenso del km 17,1.
+- `tests/integration/rally_streaming_smoke.gd`: recorrido en tiempo real a 252 km/h por la escalera de horquillas sin segmentos sin montar ni bloqueos del hilo principal; colisiones de prueba que siguen a un rival; sin nodos huérfanos al terminar. Tarda unos 45 s.
 - `tests/presentation/rally_world_smoke.gd`: la calzada dibujada coincide con la física (< 3 cm), sin costuras entre segmentos ni entre teselas, adoquín en el pueblo, puente y túnel con sus estructuras, terreno por debajo de la calzada, presupuesto por segmento, LOD medido desde cada pieza y liberación de segmentos. Tarda unos 15 s.
 - `tests/integration/rally_terrain_smoke.gd`: todas las comprobaciones de `RallyTerrainChecks`, relieve de más de 500 m, determinismo del terreno, misma altura para la física y para el terreno lejos de la calzada, y escalón menor de 5 cm al salir de ella. Tarda unos 45 s.
 - `tools/dev/rally_full_drive.gd`: los 25 km completos. No está en CI porque dura ~12 s con `--fixed-fps` y depende del ajuste del piloto automático; ejecutarla al cambiar el diseño.
