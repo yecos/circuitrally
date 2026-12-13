@@ -20,6 +20,7 @@ Uso: rally COMANDO
   estado                           Avance de ambos departamentos
   integrar PR [PR...]              Fusiona los PR en una copia temporal y ejecuta todas las pruebas
   art-studio | gameplay-lab        Abre la escena de desarrollo
+  track-studio                     Abre Rally Track Studio (rutas de rally)
 Variables: GODOT_BIN (ejecutable de Godot), RALLY_BASE (rama base, por defecto origin/main)
 EOF
 }
@@ -172,5 +173,6 @@ case "$command" in
   iniciar|desarrollar|revisar|finalizar|estado|integrar) "$command" "$@" ;;
   art-studio) open_scene scenes/development/art_studio.tscn ;;
   gameplay-lab) open_scene scenes/development/gameplay_lab.tscn ;;
+  track-studio) open_scene scenes/development/rally_track_studio.tscn ;;
   *) usage; [ -z "$command" ] || exit 2 ;;
 esac

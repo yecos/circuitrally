@@ -35,6 +35,7 @@ Son scripts de este repositorio, no funciones de Git, Godot ni del agente. En Wi
 | ESTADO | `scripts/dev/rally.sh estado` | Avance de ambos departamentos |
 | INTEGRAR | `scripts/dev/rally.sh integrar PR…` | Prueba varios PR juntos en una copia temporal |
 | ART STUDIO | `scripts/dev/rally.sh art-studio` | Abre la escena de arte |
+| TRACK STUDIO | `scripts/dev/rally.sh track-studio` | Abre la escena de inspección de rutas de rally |
 | GAMEPLAY LAB | `scripts/dev/rally.sh gameplay-lab` | Abre la escena de jugabilidad |
 
 ## Reglas

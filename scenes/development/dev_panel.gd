@@ -93,6 +93,11 @@ func add_buttons(items: Dictionary) -> void:
 		row.add_child(button)
 	_rows.add_child(row)
 
+## Añade un control propio como una fila más del panel.
+func add_control(control: Control) -> Control:
+	_rows.add_child(control)
+	return control
+
 ## Coloca el panel a la izquierda o a la derecha de la pantalla.
 func dock(right: bool) -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE if right else Control.PRESET_LEFT_WIDE)
