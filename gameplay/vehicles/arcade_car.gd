@@ -9,11 +9,11 @@ extends CharacterBody3D
 @export var top_speed: float = 48.0
 @export var reverse_speed: float = 11.0
 @export var acceleration: float = 25.0
-@export var brake_force: float = 38.0
+@export var brake_force: float = 46.0
 @export var rolling_drag: float = 8.0
 @export var lateral_grip: float = 14.0
 @export var steering_rate: float = 2.35
-@export var offroad_drag: float = 18.0
+@export var offroad_drag: float = 30.0
 @export var turbo_force: float = 16.0
 ## Altura del origen del coche sobre el asfalto. El origen es la base del coche: la caja de
 ## colisión y los modelos tienen las ruedas a la altura 0, así que solo hace falta el hueco
@@ -37,6 +37,9 @@ extends CharacterBody3D
 @export var rear_cornering_stiffness: float = 90000.0
 @export var max_steer_low_speed_deg: float = 29.0
 @export var max_steer_high_speed_deg: float = 5.0
+## Rapidez con la que el giro máximo baja de max_steer_low_speed_deg a max_steer_high_speed_deg
+## al ganar velocidad: más bajo = menos giro ya a velocidad media (teclado: A/D giran a fondo).
+@export var steer_speed_curve: float = 0.55
 @export var aero_drag_coefficient_area: float = 0.72
 @export var rolling_resistance_coefficient: float = 0.016
 @export var stability_assist: float = 0.24
@@ -54,7 +57,27 @@ extends CharacterBody3D
 ## Ángulo a partir del cual se considera que el coche ya está derrapando.
 @export var drift_entry_slip_deg: float = 7.0
 @export var drift_min_speed_mps: float = 9.0
-@export var surface_grip_offroad: float = 0.58
+## Dos modos: en agarre (normal) la ayuda de estabilidad es grip_stability_assist y no hay
+## asistencia de derrape; el modo derrape empieza con el freno de mano o si el coche se cruza
+## más de drift_mode_entry_slip_deg, usa stability_assist y termina al enderezarse.
+@export var grip_stability_assist: float = 0.45
+## Control de tracción en modo agarre: parte del agarre trasero que puede usar el motor
+## (0.72 = sin control, como en modo derrape). Más bajo = acelerar en curva no suelta la trasera.
+@export var grip_traction_limit: float = 0.45
+@export var drift_mode_entry_slip_deg: float = 25.0
+## Derrape de gas: grados que suma el acelerador a fondo al ángulo objetivo (y resta al levantar).
+@export var drift_throttle_angle_deg: float = 10.0
+## Parte de la velocidad que pierde un derrape asistido y que se conserva (0 = ninguna).
+@export_range(0.0, 1.0) var drift_speed_retention: float = 0.65
+## Freno de mano: agarre lateral que conserva la trasera (1 = sin efecto), fuerza con la que
+## frena la trasera (N) y rapidez con la que se aplica y se suelta (1/s).
+@export var handbrake_rear_grip: float = 0.35
+@export var handbrake_brake_force_n: float = 5200.0
+@export var handbrake_rate: float = 12.0
+## Agarre de cada superficie respecto al asfalto (1).
+@export var surface_grip_cobblestone: float = 0.88
+@export var surface_grip_gravel: float = 0.72
+@export var surface_grip_offroad: float = 0.45
 
 @export_group("Collision Physics")
 @export var car_restitution: float = 0.18
@@ -173,8 +196,15 @@ var _shift_from_gear: int = 1
 var _shift_committed: bool = false
 var _shift_kick: float = 0.0
 var _stationary_reverse_hold: float = 0.0
-## Verdadero mientras se frena solo con la acción "brake" (Espacio): frena sin meter marcha atrás.
-var _brake_only: bool = false
+## Freno de mano (acción "handbrake", Espacio), 0..1 con una rampa corta.
+var handbrake_input: float = 0.0
+## Superficie bajo el coche: "asphalt", "cobblestone", "gravel" (de RallyRoute) o "asphalt".
+var surface_type: String = "asphalt"
+## Verdadero en modo derrape (ver grip_stability_assist).
+var drift_mode: bool = false
+var _drift_exit_timer: float = 0.0
+var _surface_timer: float = 0.0
+var _route_distance_hint: float = -1.0
 var _steering_reversal_target: float = 0.0
 var _autopilot_stuck_time: float = 0.0
 var _pre_move_velocity: Vector3 = Vector3.ZERO
@@ -207,6 +237,7 @@ func _physics_process(delta: float) -> void:
 	var steer := 0.0
 	var boost := false
 	var pit_requested := false
+	var handbrake_target := 0.0
 
 	if autopilot_enabled:
 		var controls := _autopilot_controls()
@@ -217,13 +248,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		throttle = Input.get_action_strength("accelerate")
 		brake_reverse = Input.get_action_strength("brake_reverse")
-		var brake_only := Input.get_action_strength("brake")
-		# Se mantiene hasta que el freno se suelta del todo, para que no entre la reversa al soltar.
-		if brake_only > 0.01 and brake_reverse <= 0.01:
-			_brake_only = true
-		elif brake_reverse > 0.01 or brake_input <= 0.08:
-			_brake_only = false
-		brake_reverse = maxf(brake_reverse, brake_only)
+		handbrake_target = Input.get_action_strength("handbrake")
 		steer = Input.get_axis("steer_left", "steer_right")
 		boost = Input.is_action_pressed("boost")
 		pit_requested = Input.is_action_pressed("pit_service")
@@ -236,11 +261,13 @@ func _physics_process(delta: float) -> void:
 
 	# Human and AI drivers pass through the same pedal/steering response model.
 	_update_driver_inputs(delta, throttle, brake_reverse, steer)
+	handbrake_input = move_toward(handbrake_input, handbrake_target, handbrake_rate * delta)
+	_update_surface_type(delta)
 
 	in_pit_lane = track != null and track.is_in_pit_zone(global_position)
 	is_offroad = track != null and not track.is_on_track(global_position, -0.20)
 
-	_update_transmission(delta, not autopilot_enabled and not _brake_only)
+	_update_transmission(delta, not autopilot_enabled and handbrake_input < 0.05)
 	_step_vehicle_dynamics(delta, boost)
 	_apply_world_motion(delta)
 	_update_surface_height()
@@ -374,12 +401,14 @@ func _step_vehicle_dynamics(delta: float, boost: bool) -> void:
 	var damage_factor := lerpf(1.0, 0.72, clampf(damage, 0.0, 1.0))
 	var wear_grip := lerpf(0.66, 1.0, clampf(tire_health, 0.0, 1.0))
 	var grip_scale := pow(maxf(0.25, lateral_grip / 14.0), 0.34)
-	var surface_mu := tire_mu * wear_grip * grip_scale
+	var surface_mu := tire_mu * wear_grip * grip_scale * _surface_grip_factor()
 	if is_offroad:
 		surface_mu *= surface_grip_offroad
+	_update_drift_mode(delta, speed_abs)
+	var assist_level := stability_assist if drift_mode else grip_stability_assist
 
 	var normalized_speed := clampf(speed_abs / maxf(1.0, top_speed), 0.0, 1.0)
-	var max_steer := deg_to_rad(lerpf(max_steer_low_speed_deg, max_steer_high_speed_deg, pow(normalized_speed, 0.55)))
+	var max_steer := deg_to_rad(lerpf(max_steer_low_speed_deg, max_steer_high_speed_deg, pow(normalized_speed, steer_speed_curve)))
 	var steer_target := steering_input * max_steer
 	var steering_response := steering_rate * 3.25
 	var steering_angle := deg_to_rad(steering_angle_deg)
@@ -388,7 +417,7 @@ func _step_vehicle_dynamics(delta: float, boost: bool) -> void:
 
 	# Reverse is intentionally more stable and kinematic at low speed.
 	# It also handles the launch from standstill after R is engaged.
-	if current_gear == -1 and brake_input > 0.01 and not _brake_only and longitudinal_speed <= 0.25:
+	if current_gear == -1 and brake_input > 0.01 and longitudinal_speed <= 0.25:
 		_step_reverse_dynamics(delta, steering_angle, surface_mu)
 		return
 	if longitudinal_speed < -0.15:
@@ -428,6 +457,12 @@ func _step_vehicle_dynamics(delta: float, boost: bool) -> void:
 	var brake_force_total := _braking_force()
 	var brake_front := brake_force_total * 0.64
 	var brake_rear := brake_force_total * 0.36
+	# Freno de mano: bloquea la trasera (frena y pierde agarre lateral) y desembraga.
+	if handbrake_input > 0.01:
+		drive_force *= 1.0 - handbrake_input
+		if longitudinal_speed > 0.65:
+			brake_rear += handbrake_input * handbrake_brake_force_n
+		max_rear_force *= lerpf(1.0, handbrake_rear_grip, handbrake_input)
 
 	var longitudinal_front := -signf(maxf(0.01, longitudinal_speed)) * brake_front
 	var longitudinal_rear := drive_force - signf(maxf(0.01, longitudinal_speed)) * brake_rear
@@ -436,8 +471,10 @@ func _step_vehicle_dynamics(delta: float, boost: bool) -> void:
 	# RWD drive is limited below 100% utilization so power-oversteer is progressive,
 	# rather than instantly deleting every bit of rear lateral grip.
 	longitudinal_front = clampf(longitudinal_front, -max_front_force * 0.96, max_front_force * 0.96)
-	if drive_force > 0.0 and brake_force_total <= 0.01:
-		longitudinal_rear = clampf(longitudinal_rear, 0.0, max_rear_force * 0.72)
+	if drive_force > 0.0 and brake_force_total <= 0.01 and handbrake_input <= 0.01:
+		# El control de tracción solo actúa al girar: en recta el motor tiene toda su fuerza.
+		var traction := 0.72 if drift_mode else lerpf(0.72, grip_traction_limit, clampf(absf(steering_input), 0.0, 1.0))
+		longitudinal_rear = clampf(longitudinal_rear, 0.0, max_rear_force * traction)
 	else:
 		longitudinal_rear = clampf(longitudinal_rear, -max_rear_force * 0.96, max_rear_force * 0.96)
 
@@ -457,7 +494,8 @@ func _step_vehicle_dynamics(delta: float, boost: bool) -> void:
 
 	# Gentle stability assist keeps sustained drifts controllable without cancelling them.
 	if speed_abs > 9.0 and absf(vehicle_slip_angle_deg) > 5.0:
-		var assist := clampf(stability_assist, 0.0, 0.55)
+		# Con freno de mano la ayuda de estabilidad se aparta para dejar girar la trasera.
+		var assist := clampf(assist_level, 0.0, 0.55) * (1.0 - 0.75 * handbrake_input)
 		rear_lateral = clampf(
 			rear_lateral - lateral_speed_body * vehicle_mass * assist,
 			-rear_lat_limit,
@@ -492,7 +530,7 @@ func _step_vehicle_dynamics(delta: float, boost: bool) -> void:
 			and absf(yaw_rate) > deg_to_rad(3.0)
 			and signf(steering_angle) != signf(yaw_rate)
 		)
-		var esc_strength := stability_assist * smoothstep(3.0, 16.0, absf(vehicle_slip_angle_deg))
+		var esc_strength := assist_level * smoothstep(3.0, 16.0, absf(vehicle_slip_angle_deg)) * (1.0 - 0.75 * handbrake_input)
 		if countersteering:
 			esc_strength *= 1.42
 		yaw_accel += (desired_yaw_rate - yaw_rate) * esc_strength * 5.5
@@ -582,7 +620,7 @@ func _step_vehicle_dynamics(delta: float, boost: bool) -> void:
 
 func _step_reverse_dynamics(delta: float, steering_angle: float, surface_mu: float) -> void:
 	var fuel_factor := 1.0 if fuel_liters > 0.01 else 0.0
-	var reverse_throttle := brake_input if current_gear == -1 and not _brake_only else 0.0
+	var reverse_throttle := brake_input if current_gear == -1 and handbrake_input < 0.05 else 0.0
 
 	var reverse_drive := max_engine_torque_nm * reverse_ratio * final_drive * driveline_efficiency / wheel_radius
 	reverse_drive *= reverse_throttle * fuel_factor * (acceleration / 25.0)
@@ -592,9 +630,9 @@ func _step_reverse_dynamics(delta: float, steering_angle: float, surface_mu: flo
 	var braking := 0.0
 	if throttle_input > 0.01:
 		braking = throttle_input * _max_brake_force_newtons()
-	# Espacio también frena cuando el coche va hacia atrás.
-	if _brake_only:
-		braking = maxf(braking, brake_input * _max_brake_force_newtons())
+	# El freno de mano también frena cuando el coche va hacia atrás.
+	if handbrake_input > 0.01:
+		braking = maxf(braking, handbrake_input * handbrake_brake_force_n)
 
 	var rolling := rolling_resistance_coefficient * vehicle_mass * GRAVITY_ACCEL
 	var net_force := -reverse_drive + braking + rolling
@@ -619,7 +657,7 @@ func _step_reverse_dynamics(delta: float, steering_angle: float, surface_mu: flo
 ## Mantiene un derrape ya iniciado cerca del ángulo que pide el volante, de forma progresiva.
 ## Solo actúa con gas: al soltar el acelerador el coche sale del derrape con la física normal.
 func _apply_drift_assist(delta: float) -> void:
-	if drift_assist_strength <= 0.0 or throttle_input < 0.25:
+	if not drift_mode or drift_assist_strength <= 0.0 or (throttle_input < 0.25 and handbrake_input < 0.3):
 		return
 	var forward_speed := absf(longitudinal_speed)
 	if longitudinal_speed < drift_min_speed_mps:
@@ -630,9 +668,52 @@ func _apply_drift_assist(delta: float) -> void:
 	# +1 = volante hacia la curva, -1 = contravolante a fondo.
 	var steer_into := clampf(steering_input * signf(yaw_rate), -1.0, 1.0)
 	var target_deg := lerpf(drift_min_slip_deg, drift_max_slip_deg, (steer_into + 1.0) * 0.5)
+	# Derrape de gas: pisar a fondo abre el ángulo y levantar lo cierra (0,6 = neutro).
+	target_deg = clampf(target_deg + (throttle_input - 0.6) / 0.4 * drift_throttle_angle_deg,
+		drift_min_slip_deg * 0.5, max_controlled_slip_deg)
 	var target_lateral := signf(lateral_speed_body) * tan(deg_to_rad(target_deg)) * forward_speed
-	var weight := smoothstep(0.25, 0.75, throttle_input) * smoothstep(drift_entry_slip_deg, drift_entry_slip_deg + 6.0, slip_deg)
+	var weight := maxf(smoothstep(0.25, 0.75, throttle_input), handbrake_input) \
+		* smoothstep(drift_entry_slip_deg, drift_entry_slip_deg + 6.0, slip_deg)
 	lateral_speed_body = lerpf(lateral_speed_body, target_lateral, 1.0 - exp(-drift_assist_strength * weight * delta))
+	# Un derrape bien llevado apenas pierde velocidad (sin freno ni freno de mano).
+	if drift_speed_retention > 0.0 and brake_input < 0.05 and longitudinal_speed < _previous_longitudinal_speed:
+		longitudinal_speed = lerpf(longitudinal_speed, _previous_longitudinal_speed,
+			drift_speed_retention * weight * (1.0 - handbrake_input))
+
+## Entra en modo derrape con el freno de mano o si el coche se cruza mucho; sale cuando lleva
+## 0,35 s casi recto sin freno de mano.
+func _update_drift_mode(delta: float, speed_abs: float) -> void:
+	var slip := absf(vehicle_slip_angle_deg)
+	if speed_abs > drift_min_speed_mps and (handbrake_input > 0.5 or slip > drift_mode_entry_slip_deg):
+		drift_mode = true
+	if drift_mode and slip < 5.0 and handbrake_input < 0.1:
+		_drift_exit_timer += delta
+		if _drift_exit_timer > 0.35 or speed_abs < drift_min_speed_mps * 0.5:
+			drift_mode = false
+			_drift_exit_timer = 0.0
+	else:
+		_drift_exit_timer = 0.0
+
+## Superficie bajo el coche. Solo RallyRoute la define; se consulta unas 7 veces por segundo.
+func _update_surface_type(delta: float) -> void:
+	_surface_timer -= delta
+	if _surface_timer > 0.0:
+		return
+	_surface_timer = 0.15
+	var route := track as RallyRoute
+	if route == null or route.data == null:
+		surface_type = "asphalt"
+		return
+	_route_distance_hint = route.distance_at(global_position, _route_distance_hint)
+	surface_type = str(route.data.sample_at(_route_distance_hint).get("surface", "asphalt"))
+
+func _surface_grip_factor() -> float:
+	match surface_type:
+		"cobblestone":
+			return surface_grip_cobblestone
+		"gravel":
+			return surface_grip_gravel
+	return 1.0
 
 func _drivetrain_force(boost: bool) -> float:
 	if current_gear <= 0 or is_shifting and not _shift_committed:
@@ -832,6 +913,9 @@ func reset_dynamics() -> void:
 	impact_count = 0
 	throttle_input = 0.0
 	brake_input = 0.0
+	handbrake_input = 0.0
+	drift_mode = false
+	_drift_exit_timer = 0.0
 	steering_input = 0.0
 	steering_angle_deg = 0.0
 	_steering_reversal_target = 0.0

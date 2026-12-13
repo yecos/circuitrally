@@ -20,4 +20,4 @@
 - **El Hub no abre ventana**: necesita Microsoft Edge o Chrome (Edge viene con Windows). Si no, abre `http://127.0.0.1:47820` en cualquier navegador.
 
 ## Controles del juego
-W/S acelerar y frenar, A/D girar, Espacio frenar (sin marcha atrás), Shift turbo, X volver a la pista, E boxes, R repetición, T hora del día, Y lluvia.
+W/S acelerar y frenar, A/D girar, Espacio freno de mano, Shift turbo, X volver a la pista, E boxes, R repetición, T hora del día, Y lluvia.

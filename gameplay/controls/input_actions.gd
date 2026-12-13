@@ -7,7 +7,7 @@ static func register_defaults() -> void:
 	_add_key("accelerate", KEY_UP)
 	_add_key("brake_reverse", KEY_S)
 	_add_key("brake_reverse", KEY_DOWN)
-	_add_key("brake", KEY_SPACE)
+	_add_key("handbrake", KEY_SPACE)
 	_add_key("steer_left", KEY_A)
 	_add_key("steer_left", KEY_LEFT)
 	_add_key("steer_right", KEY_D)

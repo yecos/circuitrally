@@ -223,7 +223,7 @@ func _build_hud() -> void:
 	for i in range(1, route.data.sectors.size()):
 		splits.append(float(route.data.sectors[i].start) / route.stage_length())
 	hud.split_fractions = splits
-	hud.controls_text = "W/S CONDUCIR  ·  A/D GIRAR  ·  ESPACIO FRENO  ·  SHIFT TURBO  ·  C CÁMARA  ·  P PILOTO  ·  F1–F6 SECTOR  ·  R RECUPERAR"
+	hud.controls_text = "W/S CONDUCIR  ·  A/D GIRAR  ·  ESPACIO FRENO DE MANO  ·  SHIFT TURBO  ·  X VOLVER A LA PISTA  ·  C CÁMARA  ·  P PILOTO  ·  F1–F6 SECTOR  ·  R RECUPERAR"
 	add_child(hud)
 
 func _update_hud() -> void:
