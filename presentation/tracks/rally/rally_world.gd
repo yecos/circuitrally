@@ -100,41 +100,50 @@ func _build_rivers() -> MeshInstance3D:
 func build_segment(index: int) -> Node3D:
 	if _segments.has(index):
 		return _segments[index]
+	return attach_prepared(index,prepare_segment(route,tiles,index))
+
+# Worker builds a detached scene. It never touches the active tree or _low.
+static func prepare_segment(build_route: RallyRoute, build_tiles: RallyTerrainTiles3D,index: int) -> Dictionary:
 	var started := Time.get_ticks_usec()
-	var seg: Dictionary = route.data.segments[index]
+	var seg: Dictionary = build_route.data.segments[index]
 	var node := Node3D.new()
 	node.name = "Segment_%02d" % index
-	var road := RallyRoadBuilder3D.build(route, float(seg.start), float(seg.end))
+	var road := RallyRoadBuilder3D.build(build_route,float(seg.start),float(seg.end))
 	road.name = "Road"
 	for child in road.get_children():
 		if child is GeometryInstance3D:
 			(child as GeometryInstance3D).visibility_range_end = LINES_RANGE if child.name == "Lines" else ROAD_RANGE
 	node.add_child(road)
-	var road_ms := (Time.get_ticks_usec() - started) / 1000.0
+	var road_ms := (Time.get_ticks_usec()-started)/1000.0
 	var terrain_triangles := 0
-	var segment_tiles := tiles.tiles_of_segment(index)
+	var segment_tiles := build_tiles.tiles_of_segment(index)
 	for t in segment_tiles:
 		var batch := RallyMeshBatch3D.new()
-		batch.offset = tiles.tile_center(t)
-		tiles.add_tile(batch, t, RallyTerrainTiles3D.HIGH_STEP)
+		batch.offset = build_tiles.tile_center(t)
+		build_tiles.add_tile(batch,t,RallyTerrainTiles3D.HIGH_STEP)
 		terrain_triangles += batch.triangles
-		var mi := _instance("High_%d_%d" % [t.x, t.y], batch.commit(), batch.offset)
+		var mi := MeshInstance3D.new()
+		mi.name = "High_%d_%d" % [t.x,t.y]
+		mi.mesh = batch.commit()
+		mi.position = batch.offset
 		mi.visibility_range_end = RallyTerrainTiles3D.HIGH_RANGE + RANGE_MARGIN
 		mi.visibility_range_end_margin = RANGE_MARGIN
 		node.add_child(mi)
+	return {"node":node,"tiles":segment_tiles,"stats":{
+		"ms":(Time.get_ticks_usec()-started)/1000.0,"road_ms":road_ms,
+		"road_triangles":int(road.get_meta("triangles",0)),
+		"terrain_tiles":segment_tiles.size(),"terrain_triangles":terrain_triangles}}
+
+func attach_prepared(index: int,result: Dictionary) -> Node3D:
+	var node: Node3D = result.node
+	for t in result.tiles:
 		if _low.has(t):
 			var low: MeshInstance3D = _low[t]
 			low.visibility_range_begin = RallyTerrainTiles3D.HIGH_RANGE
 			low.visibility_range_begin_margin = RANGE_MARGIN
 	add_child(node)
 	_segments[index] = node
-	stats.segments[index] = {
-		"ms": (Time.get_ticks_usec() - started) / 1000.0,
-		"road_ms": road_ms,
-		"road_triangles": int(road.get_meta("triangles", 0)),
-		"terrain_tiles": segment_tiles.size(),
-		"terrain_triangles": terrain_triangles,
-	}
+	stats.segments[index] = result.stats
 	return node
 
 func free_segment(index: int) -> void:

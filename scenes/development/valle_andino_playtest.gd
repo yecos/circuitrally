@@ -30,15 +30,34 @@ const NATURE_MODELS = preload("res://presentation/tracks/rally/rally_nature_mode
 const VERGE_ART = preload("res://presentation/tracks/rally/rally_verge_art.gd")
 var safety_counts := {}
 var fallback_safety_meshes := {}
+var stream_thread: Thread
+var stream_builder: Node3D
+var stream_route: RallyRoute
+var stream_index := -1
+var quality_high := false
+var hud_time := 0.0
+var frame_peak := 0.0
+var frame_report := 0.0
+var last_sky_distance := -10000.0
+# Detached route adapter: geometry routines use only immutable data in world coordinates.
+class BuildRoute extends RallyRoute:
+	func terrain_height(p: Vector3) -> float:
+		return terrain.height_at(p.x,p.z)
+	func is_on_track(p: Vector3,extra_margin: float=0.0) -> bool:
+		var d := data.closest_distance(p,-1.0)
+		var f := data.sample_at(d)
+		return absf(p.y-(f.point as Vector3).y)<=12.0 and absf(data.lateral_offset(p,d))<=float(f.width)*0.5+extra_margin
+
 
 func _ready() -> void:
 	InputActions.register_defaults()
 	smoke = OS.get_cmdline_user_args().has("smoke")
 	if DisplayServer.get_name()!="headless":
-		get_viewport().msaa_3d = Viewport.MSAA_4X
+		get_viewport().msaa_3d = Viewport.MSAA_2X
 	var rig := LightingRig3D.new()
 	add_child(rig)
 	art_profile.attach(rig)
+	_apply_quality()
 	route = RallyRoute.new()
 	add_child(route)
 	world = RallyWorld3D.attach(route)
@@ -86,11 +105,14 @@ func _apply_camera() -> void:
 	camera.drift_look_gain = 0.08 if centered else 0.26
 	camera.drift_look_limit = 0.85 if centered else 3.0
 	camera.max_camera_roll_deg = 0.75 if centered else 2.4
+	camera.speed_shake_strength=0.015 if centered else 0.055
+	camera.offroad_shake_strength=0.045 if centered else 0.13
 
 func _spawn(d: float) -> void:
 	distance = clampf(d, 5.0, route.stage_length()-5.0)
 	art_profile.apply(route.data,distance)
-	_stream(distance)
+	last_sky_distance=distance
+	_stream(distance,true)
 	player.global_transform = route.spawn_transform(distance, player.ride_height)
 	player.rotation.x = 0.0
 	player.rotation.z = 0.0
@@ -107,25 +129,120 @@ func _segment_at(d: float) -> int:
 			return int(s.index)
 	return world.segment_count()-1
 
-func _stream(d: float) -> void:
+func _decorate_segment(node: Node3D,s: int) -> void:
+	_decorate(node,s)
+	_decorate_safety(node,s)
+	WATER_FEATURES.build(route,node,s)
+	event_counts[s] = EVENT_DRESSING.build(route,node,s)
+	VERGE_ART.build(route,node,s)
+	if full_art and s<3:
+		TOWN_ART.build(route,node,s,mesh_for)
+
+func _warm_segment_meshes(node: Node3D) -> void:
+	if not full_art:
+		return
+	var assets := {}
+	for child in node.get_children():
+		if child.has_meta("asset"):
+			assets[str(child.get_meta("asset"))]=true
+	for asset: String in assets:
+		for lod in range(3):
+			mesh_for(asset,lod)
+
+func _prepare_in_worker(index: int,tiles: RallyTerrainTiles3D) -> Dictionary:
+	var started := Time.get_ticks_msec()
+	var result := RallyWorld3D.prepare_segment(route,tiles,index)
+	var node: Node3D = result.node
+	_decorate_segment(node,index)
+	_warm_segment_meshes(node)
+	result["safety"]=safety_counts[index]
+	result["event"]=event_counts[index]
+	result["meshes"]=meshes
+	result["elapsed"]=Time.get_ticks_msec()-started
+	return result
+
+func _request_segment(index: int) -> void:
+	if stream_thread!=null or built.has(index):
+		return
+	stream_index=index
+	stream_route=BuildRoute.new()
+	stream_route.data=route.data
+	stream_route.terrain=route.terrain
+	stream_builder=get_script().new()
+	stream_builder.route=stream_route
+	stream_builder.full_art=full_art
+	stream_builder.catalogs=catalogs
+	stream_builder.meshes=meshes.duplicate()
+	stream_thread=Thread.new()
+	var err:=stream_thread.start(stream_builder._prepare_in_worker.bind(index,world.tiles))
+	if err!=OK:
+		stream_thread=null
+		stream_builder.free()
+		stream_route.free()
+		stream_builder=null
+		stream_route=null
+		push_error("Unable to start segment worker")
+
+func _finish_worker(wait: bool,discard: bool=false) -> void:
+	if stream_thread==null or (stream_thread.is_alive() and not wait):
+		return
+	var result: Dictionary=stream_thread.wait_to_finish()
+	stream_thread=null
+	meshes.merge(result.meshes,true)
+	if discard or built.has(stream_index):
+		(result.node as Node3D).free()
+	else:
+		var started:=Time.get_ticks_usec()
+		world.attach_prepared(stream_index,result)
+		safety_counts[stream_index]=result.safety
+		event_counts[stream_index]=result.event
+		built[stream_index]=true
+		print("VALLE_STREAM_READY ",stream_index," prep_ms=",result.elapsed," attach_ms=",float(Time.get_ticks_usec()-started)/1000.0)
+	stream_builder.free()
+	stream_route.free()
+	stream_builder=null
+	stream_route=null
+	stream_index=-1
+
+func _stream(d: float, immediate: bool=false) -> void:
 	var index := _segment_at(d)
-	for s: int in range(maxi(0,index-1),mini(world.segment_count(),index+3)):
-		if not built.has(s):
-			var node := world.build_segment(s)
-			_decorate(node, s)
-			_decorate_safety(node, s)
-			WATER_FEATURES.build(route,node,s)
-			event_counts[s] = EVENT_DRESSING.build(route,node,s)
-			VERGE_ART.build(route,node,s)
-			if full_art and s<3:
-				TOWN_ART.build(route,node,s,mesh_for)
-			built[s] = true
+	_finish_worker(immediate,immediate)
+	var synchronous:=immediate or smoke or OS.get_cmdline_user_args().has("sync-stream")
+	if synchronous:
+		for s: int in range(maxi(0,index-1),mini(world.segment_count(),index+3)):
+			if not built.has(s):
+				var started:=Time.get_ticks_msec()
+				var node := world.build_segment(s)
+				_decorate_segment(node,s)
+				_warm_segment_meshes(node)
+				built[s]=true
+				print("VALLE_STREAM_SYNC ",s," ms=",Time.get_ticks_msec()-started)
+	else:
+		# Keep the two forward segments prepared before the player arrives.
+		for s: int in [index,index+1,index+2,index-1]:
+			if s>=0 and s<world.segment_count() and not built.has(s):
+				_request_segment(s)
+				break
 	for s: int in built.keys():
 		if s < index-1 or s > index+2:
 			world.free_segment(s)
 			built.erase(s)
 			safety_counts.erase(s)
 			event_counts.erase(s)
+
+func _exit_tree() -> void:
+	if stream_thread!=null:
+		_finish_worker(true,true)
+
+func _apply_quality() -> void:
+	if DisplayServer.get_name()!="headless":
+		get_viewport().msaa_3d=Viewport.MSAA_4X if quality_high else Viewport.MSAA_DISABLED
+		get_viewport().screen_space_aa=Viewport.SCREEN_SPACE_AA_DISABLED if quality_high else Viewport.SCREEN_SPACE_AA_FXAA
+		get_viewport().scaling_3d_mode=Viewport.SCALING_3D_MODE_BILINEAR if quality_high else Viewport.SCALING_3D_MODE_FSR
+		get_viewport().scaling_3d_scale=1.0 if quality_high else 0.85
+	if art_profile.env!=null:
+		art_profile.env.ssao_enabled=quality_high
+		art_profile.sun.directional_shadow_max_distance=180.0 if quality_high else 95.0
 
 func _load_art_catalogs() -> void:
 	for family: String in ["architecture","vegetation","natural","infrastructure"]:
@@ -192,22 +309,36 @@ func _decorate(node: Node3D, index: int) -> void:
 func _process(delta: float) -> void:
 	if not is_instance_valid(player):
 		return
+	_finish_worker(false)
+	frame_peak=maxf(frame_peak,delta*1000.0)
+	frame_report+=delta
+	if frame_report>=5.0:
+		print("VALLE_FRAME fps=",Engine.get_frames_per_second()," peak_ms=",snappedf(frame_peak,0.1)," km=",snappedf(distance/1000.0,0.001))
+		frame_report=0.0
+		frame_peak=0.0
 	check_time += delta
 	if check_time >= 0.2:
 		check_time = 0.0
 		distance = route.distance_at(player.global_position,distance)
-		art_profile.apply(route.data,distance)
+		if absf(distance-last_sky_distance)>=25.0:
+			art_profile.apply(route.data,distance)
+			last_sky_distance=distance
 		_stream(distance)
 		if full_art:
 			update_lods()
-	if not smoke:
+	hud_time+=delta
+	if not smoke and hud_time>=0.2:
+		hud_time=0.0
 		var sector := route.data.sector_at(distance)
-		label.text = "VALLE ANDINO | %s | %.2f / %.2f km | %.0f km/h\nCámara %s • %s | WASD / flechas • ESP freno • SHIFT turbo\nC: cámara A/B   P: piloto auto   F1–F6: sector   R: recuperar   H: HUD   ESC: salir\nArte: %s | protecciones por sector | sin cronometraje oficial" % [sector.name,distance/1000.0,route.stage_length()/1000.0,player.speed_kmh,"B centrada" if centered else "A actual","AUTO" if player.autopilot_enabled else "MANUAL","24 modelos originales" if full_art else "paquete no instalado"]
+		label.text = "VALLE ANDINO | %s | %.2f / %.2f km | %.0f km/h\nCámara %s • %s | WASD / flechas • ESP freno • SHIFT turbo\nC: cámara A/B   P: piloto auto   F1–F6: sector   R: recuperar   H: HUD   F8: calidad   ESC: salir\nArte: %s | %s | FPS: %d" % [sector.name,distance/1000.0,route.stage_length()/1000.0,player.speed_kmh,"B centrada" if centered else "A actual","AUTO" if player.autopilot_enabled else "MANUAL","27 modelos" if full_art else "paquete no instalado","CALIDAD" if quality_high else "FLUIDEZ",Engine.get_frames_per_second()]
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
 	match event.physical_keycode:
+		KEY_F8:
+			quality_high=not quality_high
+			_apply_quality()
 		KEY_H:
 			label.visible = not label.visible
 		KEY_C:
@@ -265,19 +396,27 @@ func _smoke() -> void:
 	get_tree().quit()
 
 func mesh_for(asset: String,lod: int) -> Mesh:
-	if asset=="andean_strata_rock":
-		return NATURE_MODELS.rock(lod)
-	if asset in NATURE_MODELS.SPECIES:
-		return NATURE_MODELS.tree(asset,lod)
 	var key := "%s:%d" % [asset,lod]
 	if meshes.has(key):
 		return meshes[key]
+	if asset=="andean_strata_rock":
+		meshes[key]=NATURE_MODELS.rock(lod)
+		return meshes[key]
+	if asset in NATURE_MODELS.SPECIES:
+		meshes[key]=NATURE_MODELS.tree(asset,lod)
+		return meshes[key]
 	var path: String = catalogs[asset].lods[lod].file
-	var doc := GLTFDocument.new()
-	var state := GLTFState.new()
-	if doc.append_from_file(path,state)!=OK:
-		return null
-	var obj := doc.generate_scene(state)
+	var obj: Node
+	if ResourceLoader.exists(path,"PackedScene"):
+		var packed := ResourceLoader.load(path,"PackedScene") as PackedScene
+		if packed!=null:
+			obj=packed.instantiate()
+	if obj==null:
+		var doc := GLTFDocument.new()
+		var state := GLTFState.new()
+		if doc.append_from_file(path,state)!=OK:
+			return null
+		obj=doc.generate_scene(state)
 	var children := obj.find_children("*","MeshInstance3D",true,false)
 	if children.is_empty():
 		obj.free()
@@ -390,7 +529,18 @@ func decorate(parent: Node3D,idx: int) -> void:
 		var center := Vector3.ZERO
 		for tr: Transform3D in transforms:
 			center += tr.origin
-		mi.set_meta("center",center/float(transforms.size()))
+		center/=float(transforms.size())
+		for i in range(transforms.size()):
+			var local: Transform3D=transforms[i]
+			local.origin-=center
+			mm.set_instance_transform(i,local)
+		mi.position=center
+		mi.set_meta("center",center)
+		var small: bool=parts[0] in ["fern","tussock_grass","coffee_bush","frailejon","plantain"]
+		mi.visibility_range_end=190.0 if small else 520.0
+		mi.visibility_range_end_margin=25.0
+		if small:
+			mi.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.multimesh = mm
 		parent.add_child(mi)
 		total += transforms.size()
@@ -446,6 +596,7 @@ func place(groups: Dictionary,f: Dictionary,side: int,asset: String,offset: floa
 	groups[key].append(Transform3D(basis,pos))
 
 func update_lods() -> void:
+	var swaps:=0
 	for idx: int in built:
 		var seg := world.build_segment(idx)
 		for child in seg.get_children():
@@ -457,10 +608,14 @@ func update_lods() -> void:
 			var prev := int(mi.get_meta("lod"))
 			var lod := 0 if dist<(52.0 if prev==0 else 40.0) else (1 if dist<(140.0 if prev<=1 else 115.0) else 2)
 			if lod!=int(mi.get_meta("lod")):
-				var mesh := mesh_for(str(mi.get_meta("asset")),lod)
+				var asset:=str(mi.get_meta("asset"))
+				var mesh: Mesh=meshes.get("%s:%d" % [asset,lod])
 				if mesh!=null:
 					mi.multimesh.mesh = mesh
 					mi.set_meta("lod",lod)
+					swaps+=1
+					if swaps>=12:
+						return
 
 # Experimental scene integration: the route flags determine protection on each side.
 # Existing bridge parapets and tunnel walls retain their geometry; only add collision.
