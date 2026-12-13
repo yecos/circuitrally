@@ -13,4 +13,4 @@
 Si Godot está en otra ruta, indícala en *Configuración* del Hub o con `export GODOT_BIN=/ruta/a/godot`.
 
 ## Controles del juego
-W/S acelerar y frenar, A/D girar, Espacio frenar (sin marcha atrás), Shift turbo, E boxes, R repetición, T hora del día, Y lluvia.
+W/S acelerar y frenar, A/D girar, Espacio frenar (sin marcha atrás), Shift turbo, X volver a la pista, E boxes, R repetición, T hora del día, Y lluvia.

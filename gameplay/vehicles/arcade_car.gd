@@ -19,6 +19,8 @@ extends CharacterBody3D
 ## colisión y los modelos tienen las ruedas a la altura 0, así que solo hace falta el hueco
 ## hasta el fondo del neumático (los GT bajan 0,065-0,071 m por debajo del origen).
 @export var ride_height: float = 0.07
+## Metros que retrocede el coche al volver a la pista con la acción "respawn" (tecla X).
+@export var respawn_back_distance_m: float = 50.0
 
 # ---------------------------------------------------------------------------
 # Chassis / tire model
@@ -149,6 +151,8 @@ var autopilot_enabled: bool = false
 var autopilot_target_speed: float = 27.0
 var autopilot_lookahead: float = 0.018
 var autopilot_recoveries: int = 0
+var respawn_count: int = 0
+var _respawn_was_pressed: bool = false
 
 # ---------------------------------------------------------------------------
 # Dynamic state in the car body frame
@@ -223,6 +227,12 @@ func _physics_process(delta: float) -> void:
 		steer = Input.get_axis("steer_left", "steer_right")
 		boost = Input.is_action_pressed("boost")
 		pit_requested = Input.is_action_pressed("pit_service")
+		# Flanco de pulsación propio: is_action_just_pressed puede perder pulsaciones en la física.
+		var respawn_pressed := Input.is_action_pressed("respawn")
+		var respawn_requested := respawn_pressed and not _respawn_was_pressed
+		_respawn_was_pressed = respawn_pressed
+		if respawn_requested and respawn_on_track():
+			return
 
 	# Human and AI drivers pass through the same pedal/steering response model.
 	_update_driver_inputs(delta, throttle, brake_reverse, steer)
@@ -1216,6 +1226,27 @@ func _autopilot_controls() -> Dictionary:
 		"steer": steer,
 		"boost": false
 	}
+
+## Devuelve el coche al centro de la pista, mirando hacia delante y parado, back_distance_m
+## por detrás del punto de la pista más cercano. Sin argumento usa respawn_back_distance_m.
+## No retrocede más allá de la salida (ni cruza la línea de meta hacia atrás en un circuito).
+## Conserva el daño, el combustible y los neumáticos. Devuelve false si no hay pista.
+func respawn_on_track(back_distance_m: float = -1.0) -> bool:
+	if track == null or track.get_length() <= 0.0:
+		return false
+	if back_distance_m < 0.0:
+		back_distance_m = respawn_back_distance_m
+	var ratio := track.get_progress_ratio(global_position)
+	var target_ratio := maxf(0.0, ratio - back_distance_m / track.get_length())
+	var spawn := track.get_world_transform_at_ratio(target_ratio)
+	spawn.origin += spawn.basis.y.normalized() * ride_height
+	global_transform = spawn
+	reset_dynamics()
+	is_offroad = false
+	_autopilot_stuck_time = 0.0
+	respawn_count += 1
+	publish_state()
+	return true
 
 func _update_autopilot_recovery(delta: float) -> bool:
 	if track == null:

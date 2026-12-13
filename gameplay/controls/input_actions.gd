@@ -14,6 +14,7 @@ static func register_defaults() -> void:
 	_add_key("steer_right", KEY_RIGHT)
 	_add_key("boost", KEY_SHIFT)
 	_add_key("pit_service", KEY_E)
+	_add_key("respawn", KEY_X)
 	_add_key("replay", KEY_R)
 	_add_key("cycle_time_of_day", KEY_T)
 	_add_key("toggle_rain", KEY_Y)
