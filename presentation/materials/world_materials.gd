@@ -14,6 +14,7 @@ uniform vec4 rubber_color : source_color = vec4(0.022, 0.024, 0.027, 1.0);
 uniform vec4 repair_color : source_color = vec4(0.075, 0.078, 0.079, 1.0);
 uniform vec4 wet_reflection_tint : source_color = vec4(0.18, 0.27, 0.34, 1.0);
 uniform float wetness : hint_range(0.0, 1.0) = 0.0;
+uniform float rally_detail : hint_range(0.0, 1.0) = 0.0;
 
 varying vec3 world_pos;
 
@@ -47,6 +48,15 @@ void fragment() {
 	vec3 base = mix(asphalt_dark.rgb, asphalt_mid.rgb, 0.42 + macro * 0.42);
 	base = mix(base, asphalt_warm.rgb, smoothstep(0.72, 0.94, patches) * 0.13);
 	base *= 0.91 + aggregate * 0.08 + aggregate2 * 0.035;
+	vec2 metres = world_pos.xz;
+	float coarse = noise2(metres * 0.6);
+	float surface_grain = noise2(metres * 18.0);
+	float detail_fade = 1.0 - smoothstep(0.03,0.12,max(length(dFdx(metres)),length(dFdy(metres))));
+	float chip=hash21(floor(metres*36.0));
+	float grit=smoothstep(0.74,0.98,chip);
+	base *= mix(1.0,0.82+0.30*coarse+(surface_grain-0.5)*0.46*detail_fade+grit*0.25*detail_fade,rally_detail);
+	float repair_patch = smoothstep(0.70,0.85,noise2(metres*0.38+vec2(12.0,6.0)));
+	base = mix(base,base*0.72,rally_detail*repair_patch*0.55);
 
 	// Two driven wheel lanes plus a softer center racing groove.
 	float left_lane = exp(-pow((UV.x - 0.34) / 0.075, 2.0));
@@ -69,6 +79,17 @@ void fragment() {
 	float edge = smoothstep(0.35, 0.49, abs(UV.x - 0.5));
 	base *= 1.0 + edge * 0.035;
 
+	// Valle: pairs of polished wheel paths per lane and dusty road margins.
+	float polish = 0.0;
+	if (rally_detail > 0.0) {
+		float lateral = abs(UV.x - 0.5 + (coarse-0.5)*0.018);
+		float track = (abs(lateral-0.234)-0.089)/0.042;
+		polish = exp(-track*track)*(0.48+0.52*coarse);
+		float dust = smoothstep(0.396,0.505,lateral+(surface_grain-0.5)*0.045);
+		base *= 1.36 - 0.33*polish;
+		base = mix(base,vec3(0.105,0.078,0.055),dust*(0.22+coarse*0.39));
+	}
+
 	float puddle_a = noise2(world_pos.xz * 0.075 + vec2(21.0, 6.5));
 	float puddle_b = noise2(world_pos.xz * 0.19 + vec2(4.5, 17.0));
 	float puddle_noise = puddle_a * 0.72 + puddle_b * 0.28;
@@ -77,7 +98,8 @@ void fragment() {
 	vec3 wet_base = base * 0.56 + wet_reflection_tint.rgb * (0.08 + puddle * 0.10);
 	base = mix(base, wet_base, wet_mask * 0.78);
 
-	float dry_roughness = clamp(0.88 - aggregate * 0.075 - rubber * 0.10 + repair * 0.04, 0.64, 0.95);
+	float dry_roughness = clamp(0.88 - polish*0.16 - aggregate * 0.075 - rubber * 0.10 + repair * 0.04, 0.64, 0.95);
+	dry_roughness = clamp(dry_roughness+(surface_grain-0.5)*0.18*rally_detail,0.58,0.98);
 	float wet_roughness = mix(0.22, 0.075, puddle);
 	ALBEDO = base;
 	ROUGHNESS = mix(dry_roughness, wet_roughness, wet_mask);

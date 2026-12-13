@@ -25,7 +25,7 @@ const SKIRT_LOW := 30.0
 const HIGH_RANGE := 900.0
 const HORIZON_EXTENT := 6144.0
 const HORIZON_PATCH := 2048.0
-const HORIZON_STEP := 256.0
+const HORIZON_STEP := 128.0
 
 var route: RallyRoute
 var data: RallyRouteData
@@ -35,12 +35,24 @@ var count := Vector2i.ZERO
 ## Tesela cercana -> segmento al que pertenece.
 var near_owner := {}
 var portals: Array[Dictionary] = []
+var relief_noise := FastNoiseLite.new()
+var range_noise := FastNoiseLite.new()
+var ridge_noise := FastNoiseLite.new()
 
 static func create(rally_route: RallyRoute) -> RallyTerrainTiles3D:
 	var tiles := RallyTerrainTiles3D.new()
 	tiles.route = rally_route
 	tiles.data = rally_route.data
 	tiles.terrain = rally_route.terrain
+	tiles.relief_noise.seed = rally_route.data.world_seed+91
+	tiles.relief_noise.frequency = 0.12
+	tiles.range_noise.seed = rally_route.data.world_seed+149
+	tiles.range_noise.frequency = 0.00065
+	tiles.range_noise.fractal_octaves = 4
+	tiles.ridge_noise.seed = rally_route.data.world_seed+251
+	tiles.ridge_noise.frequency = 0.0018
+	tiles.ridge_noise.fractal_octaves = 4
+	tiles.ridge_noise.fractal_type = FastNoiseLite.FRACTAL_RIDGED
 	tiles._layout()
 	return tiles
 
@@ -136,6 +148,19 @@ func mesh_height(x: float, z: float, drop: float) -> float:
 		return h - drop
 	if float(s.edge_out) < VERGE_REACH:
 		return minf(h, float(s.edge_height) - drop)
+	if not bool(s.on_platform) and float(s.edge_out)>VERGE_REACH+4.0:
+		var blend := smoothstep(VERGE_REACH+4.0,VERGE_REACH+18.0,float(s.edge_out))
+		h += relief_noise.get_noise_2d(x,z)*0.95*blend
+	# Distant silhouette only. Fade from the route's conservative distance grid;
+	# use the same function on every LOD to preserve shared vertices.
+	if not bool(s.on_platform):
+		var remote := terrain._field(terrain._road_distance,x,z)
+		var blend_far := smoothstep(550.0,1650.0,remote)
+		if blend_far>0.0:
+			blend_far*=smoothstep(-25.0,-1.0,h-float(s.natural))
+			var mass := smoothstep(-0.22,0.54,range_noise.get_noise_2d(x,z))
+			var ridge := clampf((ridge_noise.get_noise_2d(x,z)+1.0)*0.5,0.0,1.0)
+			h += blend_far*(mass*mass*345.0 + mass*ridge*ridge*245.0)
 	return h
 
 ## Rejilla de alturas de un parche cuadrado con un anillo extra para las normales.

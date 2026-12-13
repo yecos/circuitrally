@@ -27,7 +27,12 @@ static func surface(name: String) -> Material:
 		"gravel":
 			return _cached("gravel", _gravel)
 		_:
-			return _cached("asphalt", WorldMaterials3D.road_material)
+			return _cached("asphalt", _rally_asphalt)
+
+static func _rally_asphalt() -> Material:
+	var mat := WorldMaterials3D.road_material()
+	mat.set_shader_parameter("rally_detail",1.0)
+	return mat
 
 static func shoulder() -> Material:
 	return _cached("shoulder", _gravel)
@@ -124,12 +129,13 @@ void vertex() {
 }
 void fragment() {
 	vec2 p = world_pos.xz;
-	float grain = hash21(floor(p * 34.0));
-	float stones = smoothstep(0.78, 0.95, hash21(floor(p * 9.0) + 3.0));
+	float fade = 1.0-smoothstep(0.018,0.11,length(fwidth(p)));
+	float grain = mix(0.5, hash21(floor(p*34.0)),fade);
+	float stones = smoothstep(0.77, 0.96, noise2(p * 12.0 + 3.0));
 	float patches = fbm(p * 0.35);
 	vec3 base = mix(vec3(0.085, 0.075, 0.062), vec3(0.15, 0.135, 0.11), patches);
-	base *= 0.86 + grain * 0.18;
-	base = mix(base, vec3(0.22, 0.21, 0.19), stones * 0.5);
+	base *= 0.82 + grain * 0.14 + noise2(p*1.7)*0.19;
+	base = mix(base, vec3(0.22, 0.21, 0.19), stones * 0.75 * fade);
 	ALBEDO = base * mix(1.0, 0.62, wetness);
 	ROUGHNESS = mix(0.96, 0.4, wetness);
 }
@@ -141,11 +147,12 @@ static func _terrain() -> Material:
 	return _shader("""
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
-uniform vec4 grass_low : source_color = vec4(0.13, 0.30, 0.07, 1.0);
-uniform vec4 grass_mid : source_color = vec4(0.17, 0.33, 0.10, 1.0);
-uniform vec4 paramo : source_color = vec4(0.40, 0.39, 0.20, 1.0);
+uniform vec4 grass_low : source_color = vec4(0.14, 0.27, 0.17, 1.0);
+uniform vec4 grass_mid : source_color = vec4(0.33, 0.42, 0.19, 1.0);
+uniform vec4 paramo : source_color = vec4(0.49, 0.46, 0.28, 1.0);
 uniform vec4 earth : source_color = vec4(0.31, 0.25, 0.18, 1.0);
 uniform vec4 rock : source_color = vec4(0.36, 0.35, 0.33, 1.0);
+uniform float base_altitude = 1450.0;
 uniform float paramo_start = 2050.0;
 uniform float paramo_full = 2250.0;
 uniform float wetness : hint_range(0.0, 1.0) = 0.0;
@@ -161,20 +168,43 @@ void fragment() {
 	float large = fbm(p * 0.004);
 	float mid = fbm(p * 0.05);
 	float fine = noise2(p * 1.7);
-	float alt = smoothstep(paramo_start, paramo_full, world_pos.y + (large - 0.5) * 120.0);
+	float alt = smoothstep(paramo_start, paramo_full, world_pos.y + base_altitude + (large - 0.5) * 120.0);
 	vec3 grass = mix(grass_low.rgb, grass_mid.rgb, large);
 	grass = mix(grass, paramo.rgb, alt);
-	grass *= 0.82 + mid * 0.28 + fine * 0.06;
+	float ground_patch = fbm(p * 0.23);
+	// Clusters of canopy and grass at several world scales; visible in distant hills.
+	float woodland = smoothstep(0.37,0.65,fbm(p*0.018+vec2(41.0,17.0)))*(1.0-alt);
+	float crowns = fbm(p*0.26+vec2(12.0,9.0));
+	grass = mix(grass,grass*vec3(0.47,0.65,0.51),woodland*0.83);
+	grass *= 0.63 + mid*0.38 + ground_patch*0.28 + fine*0.14 + woodland*crowns*0.22;
+	float grain_fade=1.0-smoothstep(0.06,0.30,max(length(dFdx(p)),length(dFdy(p))));
+	grass *= 1.0+(noise2(p*13.0)-0.5)*0.30*grain_fade;
+	grass = mix(grass, earth.rgb * 0.76, smoothstep(0.69,0.84,ground_patch)*0.32);
 	// Pendiente de la cara real (no la normal suavizada): los muros de los taludes
 	// son roca aunque sus vértices compartan normal con la parte llana.
 	vec3 face = normalize(cross(dFdy(world_pos), dFdx(world_pos)));
 	float slope = 1.0 - clamp(max(abs(face.y) * 0.6 + world_normal.y * 0.4, 0.0), 0.0, 1.0);
-	float to_earth = smoothstep(0.22, 0.42, slope + (mid - 0.5) * 0.12);
-	float to_rock = smoothstep(0.45, 0.7, slope + (fine - 0.5) * 0.1);
-	vec3 base = mix(grass, earth.rgb * (0.85 + mid * 0.3), to_earth);
-	base = mix(base, rock.rgb * (0.8 + fine * 0.35), to_rock);
+	float to_earth = smoothstep(0.24, 0.49, slope + (mid - 0.5) * 0.12);
+	// Eroded banks: break up triangulated slope boundaries with exposed strata.
+	float exposure = slope + (mid-0.5)*0.35 + (ground_patch-0.5)*0.26;
+	float to_rock = smoothstep(0.245, 0.52, exposure + (fine-0.5)*0.14);
+	// Three-axis sampling keeps tall cliffs from stretching the XZ noise.
+	vec3 weights = pow(abs(face), vec3(3.0));
+	weights /= max(0.001, weights.x + weights.y + weights.z);
+	float stone = fbm(world_pos.yz * 0.8)*weights.x + fbm(world_pos.xz * 0.8)*weights.y + fbm(world_pos.xy * 0.8)*weights.z;
+	float strata = noise2(vec2(p.x*0.14+p.y*0.10,world_pos.y*1.3));
+	vec3 cliff = mix(rock.rgb*0.62, rock.rgb*1.18, smoothstep(0.18,0.82,stone));
+	float fracture=1.0-smoothstep(0.018,0.075,abs(fract(world_pos.y*0.64+fbm(p*0.24)*1.8)-0.5));
+	cliff *= (0.64 + strata*0.62)*(1.0-fracture*0.37);
+	cliff = mix(cliff, grass*0.66, smoothstep(0.42,0.76,mid + 0.26*stone - 0.42*slope));
+	grass *= mix(vec3(0.55,0.69,0.75),vec3(1.09,1.04,0.96),smoothstep(0.25,0.66,large));
+	vec3 base = mix(grass, earth.rgb * (0.48 + stone * 0.78), to_earth);
+	base = mix(base, cliff, to_rock);
+	// Warm ridges and cool hollows under broad cloud shadows.
+	float cloud = smoothstep(0.27,0.70,noise2(p*0.0021+4.1-vec2(0.0082,0.0057)*TIME));
+	base *= mix(vec3(0.66,0.76,0.86),vec3(1.04,1.02,0.96),cloud);
 	ALBEDO = base * mix(1.0, 0.7, wetness);
-	ROUGHNESS = mix(mix(0.92, 0.85, to_rock), 0.45, wetness);
+	ROUGHNESS = mix(mix(0.92, 0.72+stone*0.21, to_rock), 0.45, wetness);
 }
 """)
 
@@ -220,9 +250,24 @@ void fragment() {
 """)
 
 static func _line(color_name: String) -> Material:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color("#f2f0e6") if color_name == "white" else Color("#e8b521")
-	material.roughness = 0.62
+	var material := _shader("""
+shader_type spatial;
+uniform vec4 pigment : source_color;
+varying vec2 metres;
+//NOISE
+void vertex() {
+	metres = (MODEL_MATRIX*vec4(VERTEX,1.0)).xz;
+}
+void fragment() {
+	float fade = 1.0-smoothstep(0.025,0.12,length(fwidth(metres)));
+	float age = noise2(metres*1.8);
+	float chips = smoothstep(0.60,0.89,noise2(metres*19.0)+0.25*age);
+	float wear = 0.06+0.15*age+0.58*chips*fade;
+	ALBEDO = mix(pigment.rgb,vec3(0.025,0.027,0.030),wear);
+	ROUGHNESS = 0.59+0.32*wear;
+}
+""")
+	material.set_shader_parameter("pigment",Color("#f2f0e6") if color_name == "white" else Color("#e8b521"))
 	return material
 
 static func _tunnel_light() -> Material:

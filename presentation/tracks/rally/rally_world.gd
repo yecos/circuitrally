@@ -39,6 +39,7 @@ func is_segment_built(index: int) -> bool:
 # --- Base ---------------------------------------------------------------------
 
 func build_base() -> void:
+	(RallyMaterials3D.terrain() as ShaderMaterial).set_shader_parameter("base_altitude",route.data.base_altitude)
 	var started := Time.get_ticks_usec()
 	var terrain_root := Node3D.new()
 	terrain_root.name = "Terrain"
