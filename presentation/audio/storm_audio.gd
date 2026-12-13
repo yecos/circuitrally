@@ -20,8 +20,11 @@ func _ready() -> void:
 	generator.buffer_length = 0.22
 	stream = generator
 	volume_db = -8.0
-	play()
-	playback = get_stream_playback() as AudioStreamGeneratorPlayback
+	# Sin ventana (pruebas y CI) no se reproduce: en Windows, Godot 4.7.2 puede caerse
+	# al cerrar (-1073741819) mientras suena un AudioStreamGenerator.
+	if DisplayServer.get_name() != "headless":
+		play()
+		playback = get_stream_playback() as AudioStreamGeneratorPlayback
 	_process(0.0)
 
 func trigger_thunder(strength: float = 1.0) -> void:

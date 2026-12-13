@@ -1,6 +1,9 @@
 # Cambios
 
 ## v7.3 — en desarrollo
+### Cierre en Windows
+- Las pruebas de la CI de Windows fallaban de forma intermitente con -1073741819 al cerrar Godot. La causa era reproducir un `AudioStreamGenerator` (motor, neumáticos y tormenta). Sin ventana ya no se reproducen; el juego suena igual.
+
 ### Valle Andino V17 (integración local)
 - Nueva pantalla de carga ilustrada con el GT 07 en los Andes colombianos, estadísticas del tramo e indicador de progreso por etapas. Dos propuestas en la Galería del Hub.
 - Humo independiente en cada rueda trasera, textura de ruido compartida, expansión y desvanecimiento en contacto con el suelo. Audio de descarga al soltar gas, daño de motor y radiador, grava, vibración de chapa y lluvia estéreo con truenos.
