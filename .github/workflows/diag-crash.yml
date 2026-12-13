@@ -1,0 +1,21 @@
+name: Diagnóstico del cierre en Windows
+on:
+  push:
+    branches: [exp/yecos/crash-windows]
+permissions:
+  contents: read
+jobs:
+  crash:
+    name: ${{ matrix.variant }}
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [base, sin-audio, cierre-audio, espera-larga]
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-godot
+      - run: python tools/diag/variant.py ${{ matrix.variant }}
+      - shell: pwsh
+        run: ./tools/diag/loop.ps1
