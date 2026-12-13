@@ -35,6 +35,7 @@ var _overlays := {}
 var _info: Label
 var _perf: Label
 var _km: SpinBox
+var _top_check: CheckBox
 var _yaw := 0.0
 var _pitch := -0.25
 var _look := false
@@ -48,7 +49,7 @@ func _ready() -> void:
 	add_child(_lighting)
 	weather = WeatherController.new()
 	add_child(weather)
-	weather.state.changed.connect(func() -> void: _lighting.apply(weather.state))
+	weather.state.changed.connect(_on_weather_changed)
 	weather.set_time_of_day("day")
 	_lighting.apply(weather.state)
 
@@ -89,6 +90,11 @@ func _ready() -> void:
 	print("HGE_RALLY_TRACK_STUDIO_READY load_ms=", load_ms)
 	studio_ready.emit()
 
+func _on_weather_changed() -> void:
+	_lighting.apply(weather.state)
+	if top_view:
+		_clear_top_fog()
+
 # --- Acciones -------------------------------------------------------------------
 
 ## Lleva la cámara a una distancia de la ruta, detrás y por encima de la calzada,
@@ -112,12 +118,26 @@ func teleport(distance: float) -> void:
 
 func set_top_view(enabled: bool) -> void:
 	top_view = enabled
+	if _top_check:
+		_top_check.set_pressed_no_signal(enabled)
 	if enabled:
+		_clear_top_fog()
 		var p := probe.global_position
 		top_camera.global_position = Vector3(p.x, p.y + 1500.0, p.z)
 		top_camera.make_current()
 	else:
 		camera.make_current()
+
+## La vista cenital mira desde 1,5 km: con la niebla del entorno no se ve el
+## terreno. Usa una copia del entorno actual sin niebla.
+func _clear_top_fog() -> void:
+	var environment := get_world_3d().environment
+	if environment == null:
+		return
+	var copy := environment.duplicate() as Environment
+	copy.fog_enabled = false
+	copy.volumetric_fog_enabled = false
+	top_camera.environment = copy
 
 func set_overlay(overlay_name: String, visible_now: bool) -> void:
 	if _overlays.has(overlay_name):
@@ -234,7 +254,7 @@ func _build_ui() -> void:
 	})
 
 	panel.add_heading("Vista")
-	panel.add_check("Cenital (T)", false, func(on: bool) -> void: set_top_view(on))
+	_top_check = panel.add_check("Cenital (T)", false, func(on: bool) -> void: set_top_view(on))
 	for overlay_name: String in OVERLAYS:
 		panel.add_check(overlay_name, (_overlays[overlay_name] as Node3D).visible,
 			func(on: bool) -> void: set_overlay(overlay_name, on))
@@ -291,7 +311,7 @@ func _update_info() -> void:
 	_info.text = "\n".join([
 		"km %.3f de %.3f" % [d / 1000.0, route.stage_length() / 1000.0],
 		"S%d %s (%s)" % [int(sector.get("id", 0)), sector.get("name", ""), sector.get("biome", "")],
-		"Altitud %.0f m · pendiente %+.1f %%" % [(f.point as Vector3).y, float(f.grade) * 100.0],
+		"Altitud %.0f m · pendiente %+.1f %%" % [data.altitude_at(d), float(f.grade) * 100.0],
 		"Radio %s · peralte %.1f° · ancho %.1f m" % ["recta" if k < 0.001 else "%d m" % int(1.0 / k), float(f.bank_deg), float(f.width)],
 		"Superficie %s%s" % [f.surface, (" · " + ", ".join(flags)) if not flags.is_empty() else ""],
 		"Cámara a %.0f m sobre el terreno" % (cam.global_position.y - ground),
