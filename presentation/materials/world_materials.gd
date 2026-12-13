@@ -23,7 +23,8 @@ void vertex() {
 }
 
 float hash21(vec2 p) {
-	p = fract(p * vec2(123.34, 456.21));
+	// Lejos del origen el producto pierde precisión y el ruido forma rayas.
+	p = fract(mod(p, 289.0) * vec2(123.34, 456.21));
 	p += dot(p, p + 45.32);
 	return fract(p.x * p.y);
 }
@@ -45,6 +46,12 @@ void fragment() {
 	float aggregate = hash21(floor(UV * vec2(1250.0, 5200.0)));
 	float aggregate2 = hash21(floor(UV * vec2(420.0, 1800.0)) + 17.0);
 
+	// En Valle Andino el árido en UV (celdas de 1 x 7 mm) dibuja rayas: allí el grano
+	// va en metros (más abajo). Los demás patrones finos se funden a lo lejos.
+	float fine_fade = 1.0 - rally_detail * smoothstep(0.004, 0.022, fwidth(UV.y));
+	aggregate = mix(aggregate, 0.5, rally_detail);
+	aggregate2 = mix(aggregate2, 0.5, rally_detail);
+
 	vec3 base = mix(asphalt_dark.rgb, asphalt_mid.rgb, 0.42 + macro * 0.42);
 	base = mix(base, asphalt_warm.rgb, smoothstep(0.72, 0.94, patches) * 0.13);
 	base *= 0.91 + aggregate * 0.08 + aggregate2 * 0.035;
@@ -52,24 +59,24 @@ void fragment() {
 	float coarse = noise2(metres * 0.6);
 	float surface_grain = noise2(metres * 18.0);
 	float detail_fade = 1.0 - smoothstep(0.03,0.12,max(length(dFdx(metres)),length(dFdy(metres))));
-	float chip=hash21(floor(metres*36.0));
+	float chip=hash21(floor(metres*36.0)) * detail_fade;
 	float grit=smoothstep(0.74,0.98,chip);
-	base *= mix(1.0,0.82+0.30*coarse+(surface_grain-0.5)*0.46*detail_fade+grit*0.25*detail_fade,rally_detail);
+	base *= mix(1.0,0.91+0.12*coarse+(surface_grain-0.5)*0.24*detail_fade+grit*0.12*detail_fade,rally_detail);
 	float repair_patch = smoothstep(0.70,0.85,noise2(metres*0.38+vec2(12.0,6.0)));
-	base = mix(base,base*0.72,rally_detail*repair_patch*0.55);
+	base = mix(base,base*0.72,rally_detail*repair_patch*0.28);
 
 	// Two driven wheel lanes plus a softer center racing groove.
 	float left_lane = exp(-pow((UV.x - 0.34) / 0.075, 2.0));
 	float right_lane = exp(-pow((UV.x - 0.66) / 0.075, 2.0));
 	float center_lane = exp(-pow((UV.x - 0.50) / 0.21, 4.0));
-	float longitudinal_breakup = 0.55 + 0.45 * noise2(vec2(UV.y * 165.0, UV.x * 8.0));
+	float longitudinal_breakup = 0.55 + 0.45 * mix(0.5, noise2(vec2(UV.y * 165.0, UV.x * 8.0)), fine_fade);
 	float rubber = clamp((left_lane + right_lane) * 0.34 + center_lane * 0.12, 0.0, 0.72);
 	rubber *= longitudinal_breakup;
 
 	// Localized repair bands and old seam lines break the procedural uniformity.
 	float seam_grid = abs(fract(UV.y * 31.0 + noise2(vec2(UV.y * 5.0, 3.0)) * 0.16) - 0.5);
 	float seam = 1.0 - smoothstep(0.465, 0.495, seam_grid);
-	seam *= smoothstep(0.67, 0.88, noise2(vec2(UV.y * 12.0, 7.3))) * 0.42;
+	seam *= smoothstep(0.67, 0.88, noise2(vec2(UV.y * 12.0, 7.3))) * 0.42 * fine_fade;
 	float repair = smoothstep(0.76, 0.92, noise2(UV * vec2(5.5, 38.0) + vec2(12.0, 4.0))) * 0.22;
 
 	base = mix(base, repair_color.rgb, repair);
@@ -99,7 +106,7 @@ void fragment() {
 	base = mix(base, wet_base, wet_mask * 0.78);
 
 	float dry_roughness = clamp(0.88 - polish*0.16 - aggregate * 0.075 - rubber * 0.10 + repair * 0.04, 0.64, 0.95);
-	dry_roughness = clamp(dry_roughness+(surface_grain-0.5)*0.18*rally_detail,0.58,0.98);
+	dry_roughness = clamp(dry_roughness+(surface_grain-0.5)*0.07*rally_detail,0.58,0.98);
 	float wet_roughness = mix(0.22, 0.075, puddle);
 	ALBEDO = base;
 	ROUGHNESS = mix(dry_roughness, wet_roughness, wet_mask);

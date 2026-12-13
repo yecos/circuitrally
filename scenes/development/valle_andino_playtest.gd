@@ -56,8 +56,8 @@ var loading := true
 ## un GLB de 7-11 MB en ese momento congelaba el juego unos 400 ms.
 var _preloaded_models: Array[PackedScene] = []
 var _loading_layer: CanvasLayer
-var _loading_label: Label
-var _loading_bar: ProgressBar
+const LoadingView := preload("res://presentation/ui/valle_loading.gd")
+var _loading_view: LoadingView
 ## Fotogramas que se dibujan detrás de la pantalla de carga para compilar los materiales.
 const WARMUP_FRAMES := 30
 ## Streaming de tramos en segundo plano: un hilo calcula las mallas y la decoración.
@@ -174,39 +174,12 @@ func _build_loading_screen() -> void:
 	_loading_layer = CanvasLayer.new()
 	_loading_layer.layer = 100
 	add_child(_loading_layer)
-	var background := ColorRect.new()
-	background.color = Color("#0d1117")
-	background.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_loading_layer.add_child(background)
-	var box := VBoxContainer.new()
-	box.set_anchors_preset(Control.PRESET_CENTER)
-	box.custom_minimum_size = Vector2(520.0, 0.0)
-	box.offset_left = -260.0
-	box.offset_right = 260.0
-	box.offset_top = -50.0
-	box.offset_bottom = 50.0
-	box.add_theme_constant_override("separation", 14)
-	_loading_layer.add_child(box)
-	var title := Label.new()
-	title.text = "VALLE ANDINO"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 34)
-	box.add_child(title)
-	_loading_bar = ProgressBar.new()
-	_loading_bar.min_value = 0.0
-	_loading_bar.max_value = 1.0
-	_loading_bar.show_percentage = false
-	_loading_bar.custom_minimum_size = Vector2(520.0, 10.0)
-	box.add_child(_loading_bar)
-	_loading_label = Label.new()
-	_loading_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_loading_label.add_theme_color_override("font_color", Color(1, 1, 1, 0.72))
-	box.add_child(_loading_label)
+	_loading_view = LoadingView.new()
+	_loading_layer.add_child(_loading_view)
 
 ## Muestra el paso y deja que se dibuje antes de hacer el trabajo pesado.
 func _loading_step(text: String, progress: float) -> void:
-	_loading_label.text = text + "…"
-	_loading_bar.value = progress
+	_loading_view.set_step(text, progress)
 	await get_tree().process_frame
 	await get_tree().process_frame
 

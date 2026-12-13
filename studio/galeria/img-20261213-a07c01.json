@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "id": "img-20261213-a07c01",
+  "titulo": "Valle Andino · Amanecer en la cordillera",
+  "descripcion": "Arte de fondo con el GT azul 07 al amanecer.",
+  "archivo": "assets/ui/valle_andino_amanecer.png",
+  "fecha": "2026-12-13",
+  "herramienta": "ChatGPT / generación de imágenes",
+  "tipo": "concepto",
+  "categoria": "Interfaz",
+  "etiquetas": [
+    "valle-andino",
+    "carga",
+    "gt-07"
+  ],
+  "proyecto": "CircuitRally",
+  "estado": "Integrado",
+  "procedencia": "Diseño original para Circuit Rally",
+  "licencia": "Resultado sujeto a https://openai.com/policies/terms-of-use/ y derechos de terceros."
+}

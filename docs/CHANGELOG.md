@@ -2,6 +2,10 @@
 
 ## v7.3 — en desarrollo
 ### Valle Andino V17 (integración local)
+- Nueva pantalla de carga ilustrada con el GT 07 en los Andes colombianos, estadísticas del tramo e indicador de progreso por etapas. Dos propuestas en la Galería del Hub.
+- Humo independiente en cada rueda trasera, textura de ruido compartida, expansión y desvanecimiento en contacto con el suelo. Audio de descarga al soltar gas, daño de motor y radiador, grava, vibración de chapa y lluvia estéreo con truenos.
+- Arte del paisaje (solo visual): taludes con erosión y sin manchas triangulares, cuneta y arcén irregulares, piedras y matorral, frailejones, nubes más suaves, cordilleras con volumen y calima azulada, y asfalto sin rayas (el ruido perdía precisión lejos del origen). No cambia el terreno de la física ni añade colisiones.
+- Huellas continuas por rueda con desgaste visual de 16 a 22 s. La frenada y el derrape modulan goma, humo y chirrido según humedad. Cuatro perfiles sonoros GT y choques con golpe grave, crujido y chispas orientadas.
 - Une el arte, la cámara y los instrumentos de V12–V16 con la conducción, el daño, los rivales y la pantalla de carga de develop. La decoración de cada tramo se prepara en el mismo hilo que sus mallas. H alterna HUD de carrera, instrumentos de Valle y ninguno.
 
 ### Corregido

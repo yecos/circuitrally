@@ -32,14 +32,16 @@ uniform vec4 cloud_tint : source_color = vec4(1.0);
 uniform float cloud_cover = 0.47;
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
-float fbm(vec2 p){return 0.52*n(p)+0.26*n(p*2.03)+0.13*n(p*4.07)+0.065*n(p*8.13);}
+float fbm(vec2 p){return 0.52*n(p)+0.26*n(p*2.03)+0.13*n(p*4.07)+0.065*n(p*8.13)+0.025*n(p*17.0);}
 void sky(){
 	vec3 v=EYEDIR;
 	float h=max(v.y,0.0);
 	vec3 base=mix(horizon.rgb,zenith.rgb,smoothstep(0.0,0.38,h));
 	vec2 p=v.xz/(h+0.18)*2.1+vec2(4.0,2.0);
 	float q=fbm(p+vec2(fbm(p*0.65),fbm(p*0.65+5.0))*1.9);
-	float a=smoothstep(cloud_cover,cloud_cover+0.16,q)*smoothstep(0.012,0.10,h);
+	// Jirones: el detalle fino muerde los bordes y las nubes se funden en la calima.
+	q+=(fbm(p*5.3+7.0)-0.5)*0.16;
+	float a=smoothstep(cloud_cover-0.02,cloud_cover+0.30,q)*smoothstep(0.02,0.24,h);
 	float light=clamp(0.62+2.0*(q-fbm(p+vec2(0.12,-0.09))),0.55,1.0);
 	vec3 cloud=mix(vec3(0.50,0.57,0.65),vec3(1.0,0.97,0.90),light);
 	base=mix(base,cloud*cloud_tint.rgb,a*0.96);
@@ -68,6 +70,8 @@ void sky(){
 	env.glow_bloom = 0.025
 	# Distant atmospheric depth without a dense blanket around the car.
 	env.volumetric_fog_enabled = false
+	# La calima toma el color del cielo: las cordilleras no se vuelven blancas.
+	env.fog_aerial_perspective = 0.3
 
 static func profile_at(data: RallyRouteData,d: float) -> Dictionary:
 	var idx := clampi(int(data.sector_at(d).id)-1,0,PROFILES.size()-1)
@@ -87,7 +91,7 @@ static func profile_at(data: RallyRouteData,d: float) -> Dictionary:
 	for key in a:
 		p[key]=Color(a[key]).lerp(Color(b[key]),t) if a[key] is String else lerpf(float(a[key]),float(b[key]),t)
 	p.cloud_cover = lerpf(0.49,0.36,clampf((float(p.density)-0.00025)/0.00085,0.0,1.0))
-	p.density *= 1.35
+	p.density *= 1.05
 	p.ambient *= 1.12
 	p.contrast -= 0.025
 	return p

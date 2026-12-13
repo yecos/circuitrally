@@ -22,6 +22,7 @@ func _process(delta: float) -> void:
 
 func apply(weather: WeatherState) -> void:
 	_rain = weather.rain_intensity
+	_storm_audio.rain = _rain
 	_rain_field.emitting = _rain > 0.015
 	_rain_field.amount_ratio = _rain
 
@@ -47,9 +48,9 @@ func _build_weather_system() -> void:
 
 	var rain_gradient := Gradient.new()
 	rain_gradient.set_color(0, Color(0.72, 0.84, 0.92, 0.0))
+	rain_gradient.set_color(1, Color(0.60, 0.76, 0.88, 0.0))
 	rain_gradient.add_point(0.12, Color(0.72, 0.84, 0.92, 0.38))
 	rain_gradient.add_point(0.80, Color(0.60, 0.76, 0.88, 0.30))
-	rain_gradient.set_color(1, Color(0.60, 0.76, 0.88, 0.0))
 	var rain_color := GradientTexture1D.new()
 	rain_color.gradient = rain_gradient
 	process.color_ramp = rain_color

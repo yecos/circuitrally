@@ -2,6 +2,7 @@
 
 Una línea por aviso: fecha, quién, qué archivo o contrato y por qué. Borra los avisos que ya no sean relevantes.
 
+- 2026-12-13 · yecos · scenes/development/valle_andino_playtest.gd delega la pantalla de carga en presentation/ui/valle_loading.gd. Conserva la señal loaded y los pasos de la escena.
 - 2026-12-12 · yecos · Nuevo flujo: se trabaja directamente en `develop` con INICIAR, SINCRONIZAR y FINALIZAR (ver `AGENTS.md`). Las reglas de `gameplay/AGENTS.md` y `core/AGENTS.md` cambiaron solo para quitar la obligación de issues y PR.
 - 2026-12-12 · yecos · En el historial hay commits de yecos que tocaron `gameplay/` durante la refactorización modular (benchmark, controles, barreras, rival). Niyes112: revísalos cuando retomes la jugabilidad.
 - 2026-12-12 · niyes112 · Para quitar los tirones del coche: `project.godot` activa `physics/common/physics_interpolation`, y `presentation/cameras/race_camera.gd` usa `get_global_transform_interpolated()` del objetivo y desactiva su propia interpolación. También cambié el texto de controles de `presentation/ui/race_hud.gd` a «SPACE BRAKE / SHIFT BOOST» porque Espacio ahora frena y el turbo está en Shift. Mateo: revísalo y ajusta el estilo del texto si quieres. Cualquier nodo nuevo que se mueva en `_process` siguiendo un coche debe leer la posición interpolada.
