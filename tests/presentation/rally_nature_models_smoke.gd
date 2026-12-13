@@ -24,4 +24,5 @@ func run() -> void:
 		assert(mesh.get_aabb().size.y>2.0)
 		print("VALLE_NATURE_ROCK LOD",lod," triangles=",triangles)
 	print("VALLE_NATURE_MODELS_OK")
+	print("HGE_RALLY_NATURE_MODELS_SMOKE_OK")
 	quit()

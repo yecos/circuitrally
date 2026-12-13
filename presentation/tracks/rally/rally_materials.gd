@@ -166,7 +166,9 @@ void fragment() {
 	vec3 face = normalize(cross(dFdy(world_pos), dFdx(world_pos)));
 	float slope = 1.0 - clamp(max(abs(face.y) * 0.6 + world_normal.y * 0.4, 0.0), 0.0, 1.0);
 	float to_earth = smoothstep(0.24, 0.49, slope + (mid - 0.5) * 0.12);
-	float to_rock = smoothstep(0.30, 0.58, slope + (fine - 0.5) * 0.1);
+	// Eroded banks: break up triangulated slope boundaries with exposed strata.
+	float exposure = slope + (mid-0.5)*0.35 + (ground_patch-0.5)*0.26;
+	float to_rock = smoothstep(0.245, 0.52, exposure + (fine-0.5)*0.14);
 	// Three-axis sampling keeps tall cliffs from stretching the XZ noise.
 	vec3 weights = pow(abs(face), vec3(3.0));
 	weights /= max(0.001, weights.x + weights.y + weights.z);
@@ -174,9 +176,14 @@ void fragment() {
 	float strata = noise2(vec2(p.x*0.14+p.y*0.10,world_pos.y*1.3));
 	vec3 cliff = mix(rock.rgb*0.62, rock.rgb*1.18, smoothstep(0.18,0.82,stone));
 	float fracture=1.0-smoothstep(0.018,0.075,abs(fract(world_pos.y*0.64+fbm(p*0.24)*1.8)-0.5));
-	cliff *= (0.74 + strata*0.46)*(1.0-fracture*0.22);
+	cliff *= (0.64 + strata*0.62)*(1.0-fracture*0.37);
+	cliff = mix(cliff, grass*0.66, smoothstep(0.42,0.76,mid + 0.26*stone - 0.42*slope));
+	grass *= mix(vec3(0.55,0.69,0.75),vec3(1.09,1.04,0.96),smoothstep(0.25,0.66,large));
 	vec3 base = mix(grass, earth.rgb * (0.48 + stone * 0.78), to_earth);
 	base = mix(base, cliff, to_rock);
+	// Warm ridges and cool hollows under broad cloud shadows.
+	float cloud = smoothstep(0.27,0.70,noise2(p*0.0021+4.1));
+	base *= mix(vec3(0.66,0.76,0.86),vec3(1.04,1.02,0.96),cloud);
 	ALBEDO = base * mix(1.0, 0.7, wetness);
 	ROUGHNESS = mix(mix(0.92, 0.72+stone*0.21, to_rock), 0.45, wetness);
 }

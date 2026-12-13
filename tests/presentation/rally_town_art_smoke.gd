@@ -15,8 +15,12 @@ func run() -> void:
 		precincts+=int(counts.precincts)
 		if i==0:
 			assert(parent.has_node("TownArt/PuebloChurch"))
+			var flags := parent.get_node("TownArt/FestivalPennants") as MeshInstance3D
+			assert(flags.mesh.get_faces().size() >= 28*3)
+			assert(flags.visibility_range_end > 0.0)
 		parent.free()
 	assert(sidewalks>600)
 	assert(precincts==2)
 	print("VALLE_TOWN_SMOKE_OK sidewalks=",sidewalks," precincts=",precincts)
+	print("HGE_RALLY_TOWN_ART_SMOKE_OK")
 	quit()

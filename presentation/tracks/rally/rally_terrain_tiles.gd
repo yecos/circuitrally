@@ -160,7 +160,7 @@ func mesh_height(x: float, z: float, drop: float) -> float:
 			blend_far*=smoothstep(-25.0,-1.0,h-float(s.natural))
 			var mass := smoothstep(-0.22,0.54,range_noise.get_noise_2d(x,z))
 			var ridge := clampf((ridge_noise.get_noise_2d(x,z)+1.0)*0.5,0.0,1.0)
-			h += blend_far*(mass*mass*320.0+mass*ridge*115.0)
+			h += blend_far*(mass*mass*345.0 + mass*ridge*ridge*245.0)
 	return h
 
 ## Rejilla de alturas de un parche cuadrado con un anillo extra para las normales.

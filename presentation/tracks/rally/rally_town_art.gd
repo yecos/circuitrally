@@ -223,6 +223,8 @@ func _build(parent: Node3D,index: int,asset_loader: Callable) -> Dictionary:
 						if _canopy(q,b,asset_loader,node,int(d)%72==0):
 							trees+=1
 		d+=3.0
+	if start < 500.0:
+		_festival(node, start, end)
 	var precincts:=0
 	for pf: Dictionary in route.terrain.platforms:
 		var at:=float(pf.distance)
@@ -304,3 +306,51 @@ func _build(parent: Node3D,index: int,asset_loader: Callable) -> Dictionary:
 		node.add_child(mi)
 	print("VALLE_TOWN ",index," sidewalks=",count," precincts=",precincts," trees=",trees)
 	return {"sidewalks":count,"precincts":precincts,"trees":trees}
+
+# One double-sided fabric mesh per block. Cables follow the slope between posts.
+func _festival(parent: Node3D, start: float, end: float) -> void:
+	var fabric := SurfaceTool.new()
+	fabric.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var colors := [Color("#ffc341"), Color("#147c89"), Color("#df4735"), Color("#ffeed0")]
+	var rows := 0
+	for d in [29.0, 38.0, 57.0, 111.0, 137.0, 260.0, 286.0, 417.0, 438.0]:
+		if d < start or d >= end:
+			continue
+		var f := route.data.sample_at(d)
+		if not (int(f.flags) & RallyRouteData.FLAG_URBAN):
+			continue
+		var b := _basis(f)
+		var span := float(f.width)*0.5 + RallyRoute.SHOULDER + 1.75
+		var a := _ground(f.point - b.x*span)
+		var z := _ground(f.point + b.x*span)
+		if not _clear(a,0.16) or not _clear(z,0.16):
+			continue
+		for foot: Vector3 in [a,z]:
+			_box(foot + Vector3.UP*3.0, Vector3(0.085,6.0,0.085), WOOD,b)
+		var last := a + Vector3.UP*5.9
+		for j in range(1,29):
+			var t := j/28.0
+			var pt := a.lerp(z,t) + Vector3.UP*(5.9 - 3.6*t*(1.0-t))
+			var delta := pt-last
+			var slope := b * Basis(Vector3.BACK,atan2(delta.y,delta.dot(b.x)))
+			_box((last+pt)*0.5,Vector3(delta.length(),0.025,0.025),IRON,slope)
+			var tip := (last+pt)*0.5 - Vector3.UP*0.52 + b.z*(0.10+0.09*sin(j*1.7))
+			fabric.set_color(colors[(j+rows)%4])
+			for v: Vector3 in [last+delta*0.06,pt-delta*0.06,tip]:
+				fabric.add_vertex(v)
+			last = pt
+		rows += 1
+	if rows == 0:
+		return
+	fabric.generate_normals()
+	var flags := MeshInstance3D.new()
+	flags.name = "FestivalPennants"
+	flags.mesh = fabric.commit()
+	var mat := StandardMaterial3D.new()
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.vertex_color_use_as_albedo = true
+	mat.backlight_enabled = true
+	mat.backlight = Color(0.32,0.28,0.22)
+	flags.material_override = mat
+	flags.visibility_range_end = 240.0
+	parent.add_child(flags)

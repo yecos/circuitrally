@@ -137,13 +137,13 @@ static func rock(lod: int) -> Mesh:
 				tone=tone.lerp(Color("#5f7139"),0.67)
 			for v: Vector3 in [a,b,c,a,c,d]:
 				st.set_smooth_group(-1)
-				st.set_color(tone)
+				st.set_color(tone.srgb_to_linear())
 				st.add_vertex(v)
 	var center:=Vector3(0.34,3.14,-0.12)
 	for i in range(sides):
 		for v: Vector3 in [rings.back()[i],rings.back()[(i+1)%sides],center]:
 			st.set_smooth_group(-1)
-			st.set_color(Color("#717367"))
+			st.set_color(Color("#717367").srgb_to_linear())
 			st.add_vertex(v)
 	st.generate_normals()
 	var mesh:=st.commit()
@@ -156,9 +156,12 @@ varying vec3 world_pos;
 void vertex(){world_pos=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;}
 float hash(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}
 void fragment(){
-	float chip=hash(floor(world_pos*11.0));
+	float fade = 1.0-smoothstep(0.028,0.10,length(fwidth(world_pos)));
+	float chip=mix(0.5,hash(floor(world_pos*11.0)),fade);
 	float strata=sin(world_pos.y*13.0+sin(world_pos.x*2.2+world_pos.z*1.5)*2.3);
-	ALBEDO=COLOR.rgb*(0.83+chip*0.19+strata*0.07);
+	float moss = smoothstep(0.25,0.88,sin(world_pos.x*1.6)*cos(world_pos.z*1.4)+strata*0.15);
+	vec3 stone = mix(COLOR.rgb,vec3(0.072,0.094,0.032),moss*0.75);
+	ALBEDO=stone*(0.73+chip*0.24+strata*0.105);
 	ROUGHNESS=0.78+chip*0.17;
 }
 """

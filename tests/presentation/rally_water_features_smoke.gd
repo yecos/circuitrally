@@ -20,4 +20,5 @@ func run() -> void:
 		quit(1)
 	else:
 		print("VALLE_WATER_SMOKE_OK")
+		print("HGE_RALLY_WATER_FEATURES_SMOKE_OK")
 		quit(0)

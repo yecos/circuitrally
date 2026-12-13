@@ -25,4 +25,5 @@ func run() -> void:
 	var p := ART.profile_at(route.data,14200.0)
 	assert(p.density>ART.profile_at(route.data,5.0).density)
 	print("VALLE_ART_PROFILE_OK six palettes, continuous boundaries")
+	print("HGE_RALLY_ART_PROFILE_SMOKE_OK")
 	quit()

@@ -331,7 +331,7 @@ func _process(delta: float) -> void:
 	if not smoke and hud_time>=0.2:
 		hud_time=0.0
 		var sector := route.data.sector_at(distance)
-		label.text = "VALLE ANDINO | %s | %.2f / %.2f km | %.0f km/h\nCámara %s • %s | WASD / flechas • ESP freno • SHIFT turbo\nC: cámara A/B   P: piloto auto   F1–F6: sector   R: recuperar   H: HUD   F8: calidad   ESC: salir\nArte: %s | %s | FPS: %d" % [sector.name,distance/1000.0,route.stage_length()/1000.0,player.speed_kmh,"B centrada" if centered else "A actual","AUTO" if player.autopilot_enabled else "MANUAL","27 modelos" if full_art else "paquete no instalado","CALIDAD" if quality_high else "FLUIDEZ",Engine.get_frames_per_second()]
+		label.text = "VALLE ANDINO | %s | %.2f / %.2f km | %.0f km/h\nCámara %s • %s | WASD / flechas • ESP freno • SHIFT turbo\nC: cámara A/B   P: piloto auto   F1–F6: sector   R: recuperar   H: HUD   F8: calidad   ESC: salir\nArte: %s | %s | FPS: %d" % [sector.name,distance/1000.0,route.stage_length()/1000.0,player.speed_kmh,"B centrada" if centered else "A actual","AUTO" if player.autopilot_enabled else "MANUAL","24 modelos de catálogo" if full_art else "paquete no instalado","CALIDAD" if quality_high else "FLUIDEZ",Engine.get_frames_per_second()]
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
@@ -424,6 +424,15 @@ func mesh_for(asset: String,lod: int) -> Mesh:
 		return null
 	var mi := children[0] as MeshInstance3D
 	var result := mi.mesh
+	if asset.begins_with("town_"):
+		# Tint plaster and wooden trim per instance without duplicating textures.
+		result = result.duplicate() as Mesh
+		for i in range(result.get_surface_count()):
+			var src := result.surface_get_material(i) as StandardMaterial3D
+			if src:
+				var paint := src.duplicate() as StandardMaterial3D
+				paint.vertex_color_use_as_albedo = true
+				result.surface_set_material(i,paint)
 	obj.free()
 	meshes[key] = result
 	return result
@@ -509,6 +518,12 @@ func decorate(parent: Node3D,idx: int) -> void:
 					if scatter_noise.get_noise_2d(d,off*side)>-0.10 and rng.randf()<0.72:
 						var tree: String = "broad_tree" if sector==1 else ["cloud_tree","andean_cloud_canopy","andean_canopy"][rng.randi_range(0,2)]
 						place(groups,f,side,tree,off+rng.randf_range(-6.0,6.0),2,rng.randf_range(0.65,1.55),false)
+			# Exposed banks support clusters of rock and scrub. Keep the placement
+			# checks for alternate bends, spectators and reserved platforms.
+			if sector in [3,5,6] and scatter_noise.get_noise_2d(d,side*67.0)>-0.18:
+				var rock_scale := 0.45 + 0.24*sin(d*0.14+side)
+				place(groups,f,side,"andean_strata_rock",4.8,2,rock_scale,false)
+				place(groups,f,side,"fern",3.0,2,0.8,false)
 		d += 8.0 if sector==1 else (3.0 if sector==2 else 10.0)
 	var total := 0
 	for key: String in groups:
@@ -520,9 +535,14 @@ func decorate(parent: Node3D,idx: int) -> void:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = mesh
+		mm.use_colors = parts[0].begins_with("town_")
 		mm.instance_count = transforms.size()
 		for i in range(transforms.size()):
 			mm.set_instance_transform(i,transforms[i])
+			if mm.use_colors:
+				var palette := [Color.WHITE,Color("#e1f2ef"),Color("#ffd7ae"),Color("#ffc0a4"),Color("#f7efd5")]
+				var tr: Transform3D = transforms[i]
+				mm.set_instance_color(i,palette[absi(hash(tr.origin))%palette.size()])
 		var mi := MultiMeshInstance3D.new()
 		mi.name = parts[0]+"_"+parts[2]
 		mi.set_meta("asset",parts[0])
@@ -571,7 +591,7 @@ func place(groups: Dictionary,f: Dictionary,side: int,asset: String,offset: floa
 			return
 	pos.y = route.terrain_height(pos)
 	var slope := maxf(absf(route.terrain_height(pos+Vector3(radius,0,0))-pos.y),absf(route.terrain_height(pos+Vector3(0,0,radius))-pos.y))
-	if slope > maxf(0.45,radius*(0.35 if face_road else 0.85)):
+	if slope > maxf(0.45,radius*(0.35 if face_road else (1.30 if asset=="andean_strata_rock" else 0.85))):
 		return
 	var cell := Vector2i(floori(pos.x/8.0),floori(pos.z/8.0))
 	var reach := ceili((radius+occupied_max_radius)/8.0)+1
@@ -585,12 +605,16 @@ func place(groups: Dictionary,f: Dictionary,side: int,asset: String,offset: floa
 	occupied[cell].append(Vector4(pos.x,pos.y,pos.z,radius))
 	occupied_max_radius=maxf(occupied_max_radius,radius)
 	if asset=="andean_strata_rock":
-		pos.y-=0.22*scale
+		pos.y-=0.22*scale + minf(slope*0.50,scale*0.9)
 	var yaw := rng.randf_range(-PI,PI)
 	if face_road:
 		var toward := -right*float(side)
 		yaw = atan2(-toward.x,-toward.z)
 	var basis := Basis(Vector3.UP,yaw).scaled(Vector3.ONE*scale)
+	if asset=="andean_strata_rock":
+		# Vary the exposed silhouette without expanding the reserved footprint.
+		var lean := sin(pos.x*0.71+pos.z*0.39)
+		basis = basis.scaled_local(Vector3(1.0,0.77+0.29*lean,0.85-0.15*lean))
 	var key := "%s:%d:%d" % [asset,lod,int(float(f.distance)/40.0)]
 	if not groups.has(key):
 		groups[key] = []
