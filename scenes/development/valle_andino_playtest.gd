@@ -44,6 +44,14 @@ var _loading_label: Label
 var _loading_bar: ProgressBar
 ## Fotogramas que se dibujan detrás de la pantalla de carga para compilar los materiales.
 const WARMUP_FRAMES := 30
+## Streaming de tramos en segundo plano (RallyWorld3D.prepare_segment en WorkerThreadPool).
+var _threads_ready := false
+var _seg_tasks := {}
+var _seg_ready := {}
+var _seg_inbox: Array = []
+var _seg_mutex := Mutex.new()
+var _stream_from := 0
+var _stream_to := -1
 
 func _ready() -> void:
 	InputActions.register_defaults()
@@ -61,6 +69,7 @@ func _load_stage() -> void:
 	world = RallyWorld3D.attach(route)
 	await _loading_step("Generando el terreno", 0.10)
 	world.build_base()
+	world.prepare_threads()
 	_load_art_catalogs()
 	var models := _gt_model_paths()
 	for i in range(models.size()):
@@ -106,6 +115,7 @@ func _load_stage() -> void:
 		await _loading_step("Preparando gráficos", 0.80)
 		await _warm_up_graphics()
 	await _loading_step("Listo", 1.0)
+	_threads_ready = true
 	_set_cars_running(true)
 	stage_time = 0.0
 	sector_start_time = 0.0
@@ -252,7 +262,7 @@ func _apply_camera() -> void:
 
 func _spawn(d: float) -> void:
 	distance = clampf(d, 5.0, route.stage_length()-5.0)
-	_stream(distance)
+	_stream(distance, true)
 	player.global_transform = route.spawn_transform(distance, player.ride_height)
 	player.rotation.x = 0.0
 	player.rotation.z = 0.0
@@ -296,21 +306,100 @@ func _segment_at(d: float) -> int:
 			return int(s.index)
 	return world.segment_count()-1
 
-func _stream(d: float) -> void:
+## Construye los tramos alrededor de d. Con immediate (salida, teletransportes) o antes de
+## preparar los hilos, los construye al momento. Si no, calcula sus mallas en segundo
+## plano (RallyWorld3D.prepare_segment) y _pump_segments() los monta uno por fotograma.
+func _stream(d: float, immediate := false) -> void:
 	var index := _segment_at(d)
-	for s: int in range(maxi(0,index-1),mini(world.segment_count(),index+3)):
-		if not built.has(s):
-			var node := world.build_segment(s)
-			_decorate(node, s)
-			_decorate_safety(node, s)
-			event_counts[s] = EVENT_DRESSING.build(route,node,s)
-			built[s] = true
+	_stream_from = maxi(0, index - 1)
+	_stream_to = mini(world.segment_count() - 1, index + 2)
+	for s: int in range(_stream_from, _stream_to + 1):
+		if built.has(s):
+			continue
+		if immediate or not _threads_ready:
+			_finish_segment(s, _take_or_build(s))
+		elif not _seg_tasks.has(s) and not _seg_ready.has(s):
+			_start_segment_task(s)
 	for s: int in built.keys():
-		if s < index-1 or s > index+2:
+		if s < _stream_from or s > _stream_to:
 			world.free_segment(s)
 			built.erase(s)
 			safety_counts.erase(s)
 			event_counts.erase(s)
+	for s: int in _seg_ready.keys():
+		if s < _stream_from or s > _stream_to:
+			_seg_ready.erase(s)
+
+## Decoración, barreras y evento del tramo: baratos (menos de 20 ms), en el hilo principal.
+func _finish_segment(s: int, node: Node3D) -> void:
+	_decorate(node, s)
+	_decorate_safety(node, s)
+	event_counts[s] = EVENT_DRESSING.build(route, node, s)
+	built[s] = true
+
+## Lo ya calculado en segundo plano, si está; si no, lo construye al momento.
+func _take_or_build(s: int) -> Node3D:
+	if _seg_tasks.has(s):
+		WorkerThreadPool.wait_for_task_completion(int(_seg_tasks[s]))
+		_seg_tasks.erase(s)
+		_collect_segments()
+	if _seg_ready.has(s):
+		var prepared: Dictionary = _seg_ready[s]
+		_seg_ready.erase(s)
+		return world.commit_segment(prepared)
+	return world.build_segment(s)
+
+func _start_segment_task(s: int) -> void:
+	var task := func() -> void:
+		var prepared: Dictionary = world.prepare_segment(s)
+		_seg_mutex.lock()
+		_seg_inbox.append(prepared)
+		_seg_mutex.unlock()
+	_seg_tasks[s] = WorkerThreadPool.add_task(task, false, "Valle Andino tramo %d" % s)
+
+func _collect_segments() -> void:
+	_seg_mutex.lock()
+	var arrived := _seg_inbox.duplicate()
+	_seg_inbox.clear()
+	_seg_mutex.unlock()
+	for prepared: Dictionary in arrived:
+		var s := int(prepared.index)
+		if not built.has(s) and s >= _stream_from and s <= _stream_to:
+			_seg_ready[s] = prepared
+	for s: int in _seg_tasks.keys():
+		var id := int(_seg_tasks[s])
+		if WorkerThreadPool.is_task_completed(id):
+			WorkerThreadPool.wait_for_task_completion(id)
+			_seg_tasks.erase(s)
+
+## Cada fotograma: recoge lo calculado y monta como mucho un tramo, el más cercano.
+## Si el jugador ya está en un tramo sin montar, lo termina al momento.
+func _pump_segments() -> void:
+	if not _threads_ready:
+		return
+	_collect_segments()
+	var current := _segment_at(distance)
+	if not built.has(current) and current >= _stream_from and current <= _stream_to:
+		_finish_segment(current, _take_or_build(current))
+		return
+	if _seg_ready.is_empty():
+		return
+	var best := -1
+	for s: int in _seg_ready.keys():
+		if best < 0 or absi(s - current) < absi(best - current):
+			best = s
+	var prepared: Dictionary = _seg_ready[best]
+	_seg_ready.erase(best)
+	if not built.has(best):
+		_finish_segment(best, world.commit_segment(prepared))
+
+## Ningún hilo puede seguir usando la ruta cuando se cierra la escena.
+func _exit_tree() -> void:
+	for id in _seg_tasks.values():
+		WorkerThreadPool.wait_for_task_completion(int(id))
+	_seg_tasks.clear()
+	_seg_ready.clear()
+	_seg_inbox.clear()
 
 func _load_art_catalogs() -> void:
 	for family: String in ["architecture","vegetation","natural","infrastructure"]:
@@ -378,6 +467,7 @@ func _process(delta: float) -> void:
 	if loading or not is_instance_valid(player):
 		return
 	check_time += delta
+	_pump_segments()
 	if race_state:
 		stage_time += delta
 		race_state.current_lap_time = stage_time
