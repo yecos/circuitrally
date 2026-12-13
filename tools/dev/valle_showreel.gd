@@ -9,14 +9,17 @@ func run() -> void:
 	var stage = load("res://scenes/development/valle_andino_playtest.tscn").instantiate()
 	root.add_child(stage)
 	current_scene = stage
-	var folder := ProjectSettings.globalize_path("res://.godot/valle_reel16_final")
+	if stage.loading:
+		await stage.loaded
+	var folder := ProjectSettings.globalize_path("res://.godot/valle_reel17")
 	DirAccess.make_dir_recursive_absolute(folder)
 	var frame := 0
 	for shot in [[5.0,0,180],[603.0,1,285],[22025.0,0,240],[24945.0,0,150]]:
 		stage.player.autopilot_enabled = false
 		stage.player.input_enabled = false
 		stage.art_profile.mode = shot[1]
-		stage.label.visible = frame == 0
+		stage.instruments = stage.Instruments.VALLE if frame == 0 else stage.Instruments.NONE
+		stage._apply_instruments()
 		stage._spawn(shot[0])
 		stage.player.reset_physics_interpolation()
 		for i in range(24):

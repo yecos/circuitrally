@@ -7,8 +7,11 @@ func run() -> void:
 	var stage=load("res://scenes/development/valle_andino_playtest.tscn").instantiate()
 	root.add_child(stage)
 	current_scene=stage
+	if stage.loading:
+		await stage.loaded
 	stage.player.input_enabled=false
-	stage.label.hide()
+	stage.instruments = stage.Instruments.NONE
+	stage._apply_instruments()
 	stage._spawn(485.0)
 	for i in range(45):
 		await process_frame

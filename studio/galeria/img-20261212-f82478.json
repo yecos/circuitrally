@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "titulo": "Cámara según referentes — antes y después — Ruta del Café 5,6 km",
+  "descripcion": "Izquierda: cámara anterior (altura 6,8 m, distancia 10,6 m, FOV 46,5°). Derecha: cámara por defecto nueva según los referentes 46c4b0 y 8c90bf (altura 3,6 m, distancia 5,6 m, anticipación 4 m, mira 0,6 m sobre el coche, FOV 58° + 8° con la velocidad, desplazamiento lateral y roll de la variante B). Coche en piloto automático a unos 50 km/h.",
+  "fecha": "2026-12-12",
+  "autor": "Mateo Yepes / asistente",
+  "herramienta": "Godot 4.7.2 Forward+ (tools/dev/camera_capture.gd)",
+  "archivo": "studio/galeria/media/2026/camara-referentes-antes-despues-52ae6ec6.jpg",
+  "tipo": "comparacion",
+  "categoria": "Jugabilidad",
+  "etiquetas": [
+    "camara",
+    "valle-andino",
+    "gt-r1",
+    "referentes"
+  ],
+  "proyecto": "CircuitRally",
+  "sector": "Ruta del Café — 5,6 km",
+  "vehiculo": "GT-R1 #07 Azul",
+  "escena": "scenes/development/valle_andino_playtest.tscn",
+  "estado": "En revisión",
+  "observaciones": "Captura real del juego. Pendiente: validar en conducción con mando y teclado, curvas cerradas, derrapes y rasantes.",
+  "id": "img-20261212-f82478"
+}

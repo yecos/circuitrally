@@ -45,7 +45,10 @@ func _init() -> void:
 	assert(canvas.get_node_or_null("VehicleInfoPanel") != null, "Vehicle info HUD panel missing")
 	assert(canvas.get_node_or_null("DriftPanel") != null, "Drift HUD panel missing")
 	assert(canvas.get_node_or_null("ControlsPanel") != null, "Controls HUD panel missing")
-	assert(canvas.get_node_or_null("RPMBar") != null, "RPM bar missing")
+	assert(canvas.get_node_or_null("VehicleInfoPanel/RPMBar") != null, "Tachometer missing")
+	assert(canvas.get_node_or_null("TimingPanel") != null, "Timing HUD panel missing")
+	assert(canvas.get_node_or_null("Minimap") != null, "Minimap missing")
+	assert(canvas.get_node_or_null("StartSequencePanel") != null, "Start lights HUD missing")
 
 	await process_frame
 	var before_children := world.get_child_count()
@@ -67,7 +70,7 @@ func _init() -> void:
 		"HGE_PRESENTATION_OK fov=", camera.base_fov,
 		" height=", camera.height,
 		" detail_nodes=", detail_rig.get_child_count(),
-		" hud=4panels",
+		" hud=tacometro+minimapa",
 		" effects=smoke+dust+skid"
 	)
 

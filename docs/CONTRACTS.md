@@ -28,7 +28,9 @@ Para añadir un campo: issue de integración, campo con tipo y unidad, valor pub
 | `steering_angle_deg` | float | grados en las ruedas, positivo a la derecha |
 | `fuel_ratio` | float | 0 a 1 |
 | `tire_health` | float | 0 gastado a 1 nuevo |
-| `damage` | float | 0 intacto a 1 máximo |
+| `damage` | float | 0 intacto a 1 máximo; media ponderada de `part_damage` |
+| `part_damage` | PackedFloat32Array | 13 valores de 0 intacta a 1 rota, uno por pieza; índices en el enum `VehicleState.Part` (parachoques delanteros y traseros por lado, radiador, motor, suspensión de cada rueda, costados y caja de cambios). `part(i)` lo lee sin salirse del rango |
+| `engine_heat` | float | 0 normal a 1 sobrecalentado; sube si el radiador está dañado |
 | `is_offroad`, `in_pit_lane`, `pit_servicing` | bool | |
 
 Señal `impact_registered(impact_speed_mps: float, impulse_ns: float)`: contacto nuevo a más de 1 m/s, con la velocidad de choque en m/s y el impulso en N·s.
@@ -81,6 +83,19 @@ Señales `track_rebuilt()` cuando cambia la geometría y `surface_wetness_change
 `RallyRoute` hereda de `TrackSpline` y responde a las mismas llamadas, con estas diferencias: `get_length()` es la distancia de salida a meta; las fracciones se recortan a 0..1 en lugar de dar la vuelta; `get_sector_index()` va de 1 a 6; no hay boxes; `contains_surface_corridor()` es siempre verdadero y `get_drivable_surface_height()` incluye el terreno de la ruta; los métodos de edición devuelven `false`.
 
 Llamadas propias, por distancia en metros desde la salida: `stage_length()`, `distance_at(posición, pista = -1)`, `frame_at_distance()`, `transform_at_distance()`, `spawn_transform(distancia, elevación)`, `terrain_height(posición)`. El terreno está en `RallyRoute.terrain` (`RallyTerrain`): `height_at(x, z)`, `sample(x, z)` con las zonas de muro, `water_level_at(x, z)`, `rivers`, `platforms` y `reservations()`. Los datos completos (ancho, peralte, pendiente, superficie, sector, marcas, curvas, eventos y segmentos) están en `RallyRoute.data` (`RallyRouteData`). Detalle en [VALLE_ANDINO_RALLY.md](VALLE_ANDINO_RALLY.md).
+
+### Capas de streaming
+
+`SegmentStreamLayer` (`core/contracts/segment_stream_layer.gd`) es lo que `RallyStreamer` carga y libera por segmentos. Cada departamento implementa la suya sin conocer la del otro: las mallas, `RallyVisualLayer` (presentación); las colisiones, la de RALLY-04B (#43, jugabilidad).
+
+| Método | Hilo | Qué hace |
+| --- | --- | --- |
+| `prepare_threads()` | Principal, una vez | Crea lo que comparten los hilos (materiales, índices) |
+| `prepare_segment(i) -> Variant` | WorkerThreadPool | Calcula mallas o formas. No toca el árbol de escena; solo lee datos compartidos |
+| `commit_segment(i, preparado)` | Principal | Crea y añade los nodos. Pocos milisegundos: se monta un segmento por fotograma |
+| `release_segment(i)` | Principal | Retira los nodos con `queue_free()` |
+
+`follows_rivals = true` mantiene la capa también en el segmento de cada rival y el siguiente, aunque el jugador esté lejos. Es lo que necesitan las colisiones; las mallas solo siguen al jugador.
 
 ## Repetición
 `ReplayManager3D` emite `replay_started`, `replay_pose_requested(pose: Transform3D)` y `replay_finished`. El coche responde con `begin_replay()`, `set_replay_pose()` y `end_replay()`.

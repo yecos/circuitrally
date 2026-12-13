@@ -6,6 +6,14 @@ extends RefCounted
 ## Contacto nuevo con otro coche u obstáculo.
 signal impact_registered(impact_speed_mps: float, impulse_ns: float)
 
+## Piezas que se dañan por separado. FL = delante izquierda, RR = detrás derecha.
+enum Part {
+	BUMPER_FL, BUMPER_FR, RADIATOR, ENGINE,
+	SUSPENSION_FL, SUSPENSION_FR, SIDE_L, SIDE_R,
+	SUSPENSION_RL, SUSPENSION_RR, GEARBOX, BUMPER_RL, BUMPER_RR,
+}
+const PART_COUNT := 13
+
 ## Falso cuando el coche no se simula: repetición o sin conductor.
 var active: bool = false
 
@@ -40,10 +48,21 @@ var steering_angle_deg: float = 0.0
 # Condición
 var fuel_ratio: float = 1.0  ## 0..1
 var tire_health: float = 1.0  ## 0..1
-var damage: float = 0.0  ## 0..1
+var damage: float = 0.0  ## 0..1, media ponderada de part_damage
+## Daño de cada pieza, 0 intacta .. 1 rota. Índices: enum Part.
+var part_damage: PackedFloat32Array = PackedFloat32Array()
+## Temperatura del motor, 0 normal .. 1 sobrecalentado (sube con el radiador dañado).
+var engine_heat: float = 0.0
 var is_offroad: bool = false
 var in_pit_lane: bool = false
 var pit_servicing: bool = false
+
+func _init() -> void:
+	part_damage.resize(PART_COUNT)
+
+## Daño de una pieza (0..1). Seguro aunque part_damage aún no esté lleno.
+func part(index: int) -> float:
+	return part_damage[index] if index >= 0 and index < part_damage.size() else 0.0
 
 func gear_display() -> String:
 	if current_gear < 0:

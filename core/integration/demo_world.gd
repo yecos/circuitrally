@@ -194,6 +194,11 @@ func _spawn_race_manager() -> void:
 	race_hud.name = "RaceHUD"
 	race_hud.race = race_manager.state
 	race_hud.vehicle = player.state
+	race_hud.track = track
+	race_hud.follow = player
+	for ai in ai_racers:
+		race_hud.rival_markers.append(ai)
+	race_hud.field_size = ai_racers.size() + 1
 	add_child(race_hud)
 
 func _spawn_replay_manager() -> void:

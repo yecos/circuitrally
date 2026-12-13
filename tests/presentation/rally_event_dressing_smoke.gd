@@ -23,5 +23,5 @@ func run() -> void:
 	assert(totals.service==2)
 	assert(totals.zones>0)
 	assert(totals.parts>100)
-	print("HGE_RALLY_EVENT_DRESSING_SMOKE_OK")
+	print("HGE_RALLY_EVENT_DRESSING_OK gates=", totals.gates, " parts=", totals.parts)
 	quit()

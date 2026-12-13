@@ -10,8 +10,11 @@ func run() -> void:
 	var stage = load("res://scenes/development/valle_andino_playtest.tscn").instantiate()
 	root.add_child(stage)
 	current_scene=stage
+	if stage.loading:
+		await stage.loaded
 	stage.player.input_enabled=false
-	stage.label.visible = args.has("--hud")
+	stage.instruments = stage.Instruments.VALLE if args.has("--hud") else stage.Instruments.NONE
+	stage._apply_instruments()
 	args.erase("--hud")
 	var distances: Array = args.slice(1) if args.size()>1 else ["5","5300","10310","14200","22000","24985"]
 	for d in distances:

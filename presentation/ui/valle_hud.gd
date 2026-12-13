@@ -100,6 +100,6 @@ func _draw() -> void:
 	_text(Vector2(area.x-145,46),"F9   CONTROLES",13)
 	if help:
 		_panel(Vector2(area.x-408,67),384,216)
-		var lines := ["WASD / Flechas    Conducir","Espacio    Freno      Mayús    Turbo","C    Cerca / Seguimiento / Alta","P    Piloto    F1–F6    Sector    R    Recuperar","F7    Luz      F8    Calidad","H    HUD      Esc    Salir",debug_text]
+		var lines := ["WASD / Flechas    Conducir","Espacio    Freno de mano      Mayús    Turbo","C    Cerca / Seguimiento / Alta","P    Piloto    F1–F6    Sector    R    Recuperar    X    Pista","F7    Luz      F8    Calidad","H    HUD      N    Rivales      Esc    Salir",debug_text]
 		for i in range(lines.size()):
 			_text(Vector2(area.x-390,96+i*28),lines[i],15,GOLD if i==6 else WHITE)

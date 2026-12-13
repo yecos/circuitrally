@@ -17,9 +17,14 @@ func run() -> void:
 	var stage = load("res://scenes/development/valle_andino_playtest.tscn").instantiate()
 	root.add_child(stage)
 	current_scene = stage
+	if stage.loading:
+		await stage.loaded
 	stage.player.input_enabled = false
 	stage.player.visible = false
-	stage.label.hide()
+	for ai in stage.rivals:
+		ai.hide()
+	stage.instruments = stage.Instruments.NONE
+	stage._apply_instruments()
 	stage.camera.set_process(false)
 	stage.set_process(false)
 	var camera: Camera3D = stage.camera
