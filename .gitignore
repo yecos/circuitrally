@@ -21,3 +21,6 @@ build-check.log
 .DS_Store
 Thumbs.db
 node_modules/
+
+# Private developer art pack, installed separately
+/assets/rally/valle_andino/

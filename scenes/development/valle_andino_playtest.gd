@@ -10,6 +10,12 @@ var distance := 5.0
 var built := {}
 var check_time := 0.0
 var tree_mesh: Mesh
+const ROOT := "res://assets/" + "rally/valle_andino/" # Optional private pack, validated at runtime.
+var catalogs := {}
+var meshes := {}
+var occupied: Array[Vector4] = []
+var rng := RandomNumberGenerator.new()
+var full_art := false
 var smoke := false
 var smoke_time := 0.0
 var smoke_start := Vector3.ZERO
@@ -22,6 +28,7 @@ func _ready() -> void:
 	add_child(route)
 	world = RallyWorld3D.attach(route)
 	world.build_base()
+	_load_art_catalogs()
 	player = ArcadeCarController3D.new()
 	player.track = route
 	add_child(player)
@@ -85,7 +92,27 @@ func _stream(d: float) -> void:
 			world.free_segment(s)
 			built.erase(s)
 
+func _load_art_catalogs() -> void:
+	for family: String in ["architecture","vegetation","natural","infrastructure"]:
+		var path := ROOT+family+"/catalog.json"
+		if not FileAccess.file_exists(path):
+			catalogs.clear()
+			return
+		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+		for a: Dictionary in data.assets:
+			for lod: Dictionary in a.lods:
+				if not FileAccess.file_exists(str(lod.file)):
+					catalogs.clear()
+					return
+			catalogs[a.name] = a
+	full_art = catalogs.size() == 24
+	print("VALLE_ART_MODE full=",full_art," models=",catalogs.size())
+
 func _decorate(node: Node3D, index: int) -> void:
+	if full_art:
+		decorate(node,index)
+		return
+
 	# Internal procedural placeholder scenery; no unverified external models.
 	if tree_mesh == null:
 		var mesh := SphereMesh.new()
@@ -99,8 +126,8 @@ func _decorate(node: Node3D, index: int) -> void:
 		mesh.material = mat
 		tree_mesh = mesh
 	var seg: Dictionary = route.data.segments[index]
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 55129 + index
+	var local_rng := RandomNumberGenerator.new()
+	local_rng.seed = 55129 + index
 	var transforms: Array[Transform3D] = []
 	for step in range(int(seg.start)+15,int(seg.end)-15,18):
 		var frame := route.data.sample_at(float(step))
@@ -109,11 +136,11 @@ func _decorate(node: Node3D, index: int) -> void:
 		for side: float in [-1.0,1.0]:
 			var right: Vector3 = frame.right
 			var p: Vector3 = frame.point
-			p += right * side * (float(frame.width)*0.5 + 8.0 + rng.randf_range(0.0,12.0))
+			p += right * side * (float(frame.width)*0.5 + 8.0 + local_rng.randf_range(0.0,12.0))
 			if route.is_on_track(p, 4.0):
 				continue
 			p.y = route.terrain_height(p) + 2.0
-			var scale := rng.randf_range(1.0,2.0)
+			var scale := local_rng.randf_range(1.0,2.0)
 			transforms.append(Transform3D(Basis.IDENTITY.scaled(Vector3(scale,scale,scale)),p))
 	if transforms.is_empty():
 		return
@@ -135,9 +162,11 @@ func _process(delta: float) -> void:
 		check_time = 0.0
 		distance = route.distance_at(player.global_position,distance)
 		_stream(distance)
+		if full_art:
+			update_lods()
 	if not smoke:
 		var sector := route.data.sector_at(distance)
-		label.text = "VALLE ANDINO | %s | %.2f / %.2f km | %.0f km/h\nCámara %s • %s | WASD / flechas • ESP freno • SHIFT turbo\nC: cámara A/B   P: piloto auto   F1–F6: sector   R: recuperar   ESC: salir\nPrueba experimental — sin barreras ni cronometraje oficial" % [sector.name,distance/1000.0,route.stage_length()/1000.0,player.speed_kmh,"B centrada" if centered else "A actual","AUTO" if player.autopilot_enabled else "MANUAL"]
+		label.text = "VALLE ANDINO | %s | %.2f / %.2f km | %.0f km/h\nCámara %s • %s | WASD / flechas • ESP freno • SHIFT turbo\nC: cámara A/B   P: piloto auto   F1–F6: sector   R: recuperar   ESC: salir\nArte: %s | sin barreras ni cronometraje oficial" % [sector.name,distance/1000.0,route.stage_length()/1000.0,player.speed_kmh,"B centrada" if centered else "A actual","AUTO" if player.autopilot_enabled else "MANUAL","24 modelos originales" if full_art else "paquete no instalado"]
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
@@ -182,5 +211,149 @@ func _smoke() -> void:
 		await get_tree().physics_frame
 	Input.action_release("accelerate")
 	assert(player.global_position.distance_to(start)>2.0)
-	print("HGE_VALLE_PLAYTEST_OK distance_moved=",player.global_position.distance_to(start))
+	print("HGE_VALLE_PLAYTEST_OK distance_moved=",player.global_position.distance_to(start)," full_art=",full_art)
 	get_tree().quit()
+
+func mesh_for(asset: String,lod: int) -> Mesh:
+	var key := "%s:%d" % [asset,lod]
+	if meshes.has(key):
+		return meshes[key]
+	var path: String = catalogs[asset].lods[lod].file
+	var doc := GLTFDocument.new()
+	var state := GLTFState.new()
+	if doc.append_from_file(path,state)!=OK:
+		return null
+	var obj := doc.generate_scene(state)
+	var children := obj.find_children("*","MeshInstance3D",true,false)
+	if children.is_empty():
+		obj.free()
+		return null
+	var mi := children[0] as MeshInstance3D
+	var result := mi.mesh
+	obj.free()
+	meshes[key] = result
+	return result
+
+func decorate(parent: Node3D,idx: int) -> void:
+	var seg: Dictionary = route.data.segments[idx]
+	var groups := {}
+	occupied.clear()
+	rng.seed = 198421+idx*137
+	var d := float(seg.start)+8.0
+	while d < float(seg.end)-8.0:
+		var f := route.data.sample_at(d)
+		var sector := int(f.sector)
+		if (int(f.flags)&(RallyRouteData.FLAG_BRIDGE|RallyRouteData.FLAG_TUNNEL))!=0:
+			d += 12.0
+			continue
+		for side: int in [-1,1]:
+			var cliff := RallyRouteData.FLAG_CLIFF_LEFT if side<0 else RallyRouteData.FLAG_CLIFF_RIGHT
+			if (int(f.flags)&cliff)!=0:
+				continue
+			match sector:
+				1:
+					if int(d/8.0)%5!=0:
+						var building := "town_shop_ochre" if rng.randf()<0.25 else "town_house_teal"
+						if idx==0 and d>95.0 and d<104.0 and side==1:
+							building="town_church"
+						place(groups,f,side,building,6.7,1,1.0,true)
+					place(groups,f,side,"broad_tree",18.0+rng.randf_range(0.0,8.0),2,0.9,false)
+				2:
+					for off in [4.0,6.8,9.6,12.4,15.2,18.0,20.8]:
+						place(groups,f,side,"coffee_bush",off,2,rng.randf_range(0.85,1.15),false)
+					if rng.randf()<0.5:
+						place(groups,f,side,"plantain",21.0,2,1.0,false)
+					if rng.randf()<0.25:
+						place(groups,f,side,"wax_palm",26.0,2,1.0,false)
+					if int(d/12.0)%12==0:
+						place(groups,f,side,"coffee_finca_two_story",11.0,1,1.0,true)
+				3:
+					place(groups,f,side,"moss_boulder",6.0+rng.randf_range(0.0,7.0),2,1.0,false)
+					place(groups,f,side,"cloud_tree",20.0+rng.randf_range(0.0,12.0),2,1.0,false)
+					place(groups,f,side,"fern",4.0,2,1.0,false)
+				4:
+					place(groups,f,side,"frailejon",4.5,2,1.0,false)
+					place(groups,f,side,"tussock_grass",8.0,2,1.0,false)
+					place(groups,f,side,"moss_boulder",14.0,2,1.0,false)
+				5:
+					place(groups,f,side,"rock_outcrop",16.0,2,1.0,false)
+					place(groups,f,side,"fern",5.0,2,1.0,false)
+					place(groups,f,side,"river_boulder_cluster",10.0,2,1.0,false)
+				6:
+					for off in [9.0,20.0,34.0]:
+						var tree := "cloud_tree" if rng.randf()<0.6 else "broad_tree"
+						place(groups,f,side,tree,off,2,rng.randf_range(0.8,1.15),false)
+					place(groups,f,side,"fern",4.0,2,1.0,false)
+		d += 8.0 if sector==1 else (3.0 if sector==2 else 10.0)
+	var total := 0
+	for key: String in groups:
+		var parts := key.split(":")
+		var mesh := mesh_for(parts[0],2)
+		if mesh==null:
+			continue
+		var transforms: Array = groups[key]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mesh
+		mm.instance_count = transforms.size()
+		for i in range(transforms.size()):
+			mm.set_instance_transform(i,transforms[i])
+		var mi := MultiMeshInstance3D.new()
+		mi.name = parts[0]+"_"+parts[2]
+		mi.set_meta("asset",parts[0])
+		mi.set_meta("lod",2)
+		var center := Vector3.ZERO
+		for tr: Transform3D in transforms:
+			center += tr.origin
+		mi.set_meta("center",center/float(transforms.size()))
+		mi.multimesh = mm
+		parent.add_child(mi)
+		total += transforms.size()
+	print("DECORATED ",idx," instances=",total," batches=",groups.size())
+
+func place(groups: Dictionary,f: Dictionary,side: int,asset: String,offset: float,lod: int,scale: float,face_road: bool) -> void:
+	var a: Dictionary = catalogs[asset]
+	var dims: Array = a.dimensions_m_xyz
+	var radius := maxf(float(dims[0]),float(dims[2]))*scale*0.52
+	var right: Vector3 = f.right
+	right = Vector3(right.x,0,right.z).normalized()
+	var pos: Vector3 = f.point
+	pos += right*float(side)*(float(f.width)*0.5+RallyRoute.SHOULDER+offset)
+	# Conservative exclusion around every nearby road sample, including other bends.
+	for i in route.data.samples_near(pos.x,pos.z,radius+15.0):
+		var q: Vector3 = route.data.positions[i]
+		if Vector2(pos.x-q.x,pos.z-q.z).length()<float(route.data.widths[i])*0.5+RallyRoute.SHOULDER+radius+1.0:
+			return
+	pos.y = route.terrain_height(pos)
+	var slope := maxf(absf(route.terrain_height(pos+Vector3(radius,0,0))-pos.y),absf(route.terrain_height(pos+Vector3(0,0,radius))-pos.y))
+	if slope > maxf(0.45,radius*(0.35 if face_road else 0.85)):
+		return
+	for o: Vector4 in occupied:
+		if Vector2(o.x-pos.x,o.z-pos.z).length() < (o.w+radius)*0.8:
+			return
+	occupied.append(Vector4(pos.x,pos.y,pos.z,radius))
+	var yaw := rng.randf_range(-PI,PI)
+	if face_road:
+		var toward := -right*float(side)
+		yaw = atan2(-toward.x,-toward.z)
+	var basis := Basis(Vector3.UP,yaw).scaled(Vector3.ONE*scale)
+	var key := "%s:%d:%d" % [asset,lod,int(float(f.distance)/40.0)]
+	if not groups.has(key):
+		groups[key] = []
+	groups[key].append(Transform3D(basis,pos))
+
+func update_lods() -> void:
+	for idx: int in built:
+		var seg := world.build_segment(idx)
+		for child in seg.get_children():
+			if not child is MultiMeshInstance3D or not child.has_meta("asset"):
+				continue
+			var mi := child as MultiMeshInstance3D
+			var center: Vector3 = mi.get_meta("center")
+			var dist := camera.position.distance_to(center)
+			var lod := 0 if dist<45.0 else (1 if dist<125.0 else 2)
+			if lod!=int(mi.get_meta("lod")):
+				var mesh := mesh_for(str(mi.get_meta("asset")),lod)
+				if mesh!=null:
+					mi.multimesh.mesh = mesh
+					mi.set_meta("lod",lod)
