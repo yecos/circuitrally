@@ -74,7 +74,7 @@ export function listScenes(root) {
   const dir = path.join(root, "scenes", "development");
   let files = [];
   try { files = fs.readdirSync(dir).filter((f) => f.endsWith(".tscn")).sort(); } catch { /* sin escenas */ }
-  const labels = { "art_studio.tscn": "Art Studio", "gameplay_lab.tscn": "Gameplay Lab", "art_studio_gt_r1.tscn": "Art Studio · GT-R1", "rally_track_studio.tscn": "Rally Track Studio" };
+  const labels = { "art_studio.tscn": "Art Studio", "gameplay_lab.tscn": "Gameplay Lab", "art_studio_gt_r1.tscn": "Art Studio · GT-R1", "rally_track_studio.tscn": "Rally Track Studio", "valle_andino_playtest.tscn": "Valle Andino · Playtest 25 km (cámara A/B)" };
   for (const f of files) scenes.push({ id: f.replace(/\.tscn$/, ""), label: labels[f] || f.replace(/\.tscn$/, "").replace(/_/g, " "), path: `res://scenes/development/${f}` });
   return scenes;
 }
