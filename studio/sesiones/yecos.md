@@ -2,6 +2,10 @@
 
 Registro breve para el otro desarrollador y los asistentes. Lo más reciente, arriba.
 
+## 2026-12-13 · Coches, velocidad y trabajo pendiente unido
+
+Publicado en develop. Niyes112: coches GT satinados con franjas laterales, desenfoque y líneas de viento desde 70 km/h, arreglo del audio sin ventana (cierre en Windows), Rally Track Studio con minimapa y perfil, catálogo de recursos (apagado en la carrera) y notas de copiloto (solo en Track Studio). Para probar: INICIAR y luego juego; Track Studio con godot res://scenes/development/rally_track_studio.tscn. Compartidos tocados: core/contracts/pacenote.gd, core/track_data/rally, scenes/development. Pendiente: confirmar en la CI que el juego Windows exportado ya cierra bien, escala del GT y cerrar los PR #63 y #64.
+
 ## 2026-12-13 · Arte del paisaje, efectos y carga
 
 Publicado en develop. Niyes112: taludes y bordes nuevos, frailejones, cielo y asfalto, huellas, humo, sonidos y pantalla de carga. Nada cambia la física ni añade colisiones (piedras y plantas se atraviesan). Para probar: INICIAR y luego juego. Pendiente: probar la mezcla de sonido al volante, medir de nuevo el rendimiento hacia los 8.500 m (hubo picos sueltos) y la escala del GT.
