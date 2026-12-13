@@ -165,6 +165,9 @@ func _build_visual_details() -> void:
 # Pilotos de freno y brillo de faros para los coches GT, en las esquinas del modelo.
 # Usan los mismos materiales que el coche base, así que frenan y se encienden igual.
 func _build_gt_light_details() -> void:
+	if int(_visual.get_meta("gt_variant",0)) == 2:
+		for side in [-1.0,1.0]:
+			_build_gt2_fender_arch(side)
 	for suffix in ["L", "R"]:
 		var head := AssetLibrary3D.find_node_recursive(_visual, "Headlight_" + suffix) as Node3D
 		var tail := AssetLibrary3D.find_node_recursive(_visual, "Taillight_" + suffix) as Node3D
@@ -179,6 +182,31 @@ func _build_gt_light_details() -> void:
 		var center := _visual.transform * tail_l.position
 		_visual_detail_rig.add_child(RaceCarVisual3D.box(
 			Vector3(0.14, 0.04, 0.03), Vector3(0.0, center.y + 0.06, center.z + 0.01), _brake_light_material))
+
+
+func _build_gt2_fender_arch(side: float) -> void:
+	# Dark inner liner masks the exposed, faceted shell behind the front wheel.
+	# It sits inboard of the tire, so the wheel can steer without clipping it.
+	var center := Vector3(side*0.817,0.342,-1.14)
+	var material := RaceCarVisual3D.material(Color("#11151a"),0.84,0.02)
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var liner_center := Vector3(side*0.62,center.y,center.z)
+	for i in range(32):
+		var a0 := TAU*float(i)/32.0
+		var a1 := TAU*float(i+1)/32.0
+		var edge0 := liner_center+Vector3(0.0,0.40*sin(a0),0.40*cos(a0))
+		var edge1 := liner_center+Vector3(0.0,0.40*sin(a1),0.40*cos(a1))
+		for v in [liner_center,edge0,edge1]:
+			st.add_vertex(v)
+	st.generate_normals()
+	var mesh := MeshInstance3D.new()
+	mesh.name = "GT2_FenderLiner"
+	mesh.mesh = st.commit()
+	mesh.material_override = material
+	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_visual.add_child(mesh)
 
 func _build_audio() -> void:
 	var engine_audio := EngineAudio3D.new()

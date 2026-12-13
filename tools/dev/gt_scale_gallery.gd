@@ -14,12 +14,15 @@ func snap(name: String) -> void:
 func run() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://.godot/gt_review"))
 	root.size = Vector2i(1280,720)
+	Engine.max_fps = 60
 	var stage = load("res://scenes/development/valle_andino_playtest.tscn").instantiate()
 	root.add_child(stage)
 	current_scene = stage
 	if stage.loading:
 		await stage.loaded
 	stage.player.input_enabled = false
+	stage.set_process(false)
+	stage.set_physics_process(false)
 	stage.player.visible = false
 	for ai in stage.rivals:
 		ai.hide()
@@ -33,6 +36,7 @@ func run() -> void:
 		for scale_factor: float in [0.70,1.0]:
 			var model := load("res://assets/vehicles/gt_r%d/gt_r%d_lod0.glb" % [i,i]).instantiate() as Node3D
 			stage.add_child(model)
+			stage._finish_body(model)
 			RaceCarVisual3D.satin_finish(model)
 			model.hide()
 			cars.append(model)
@@ -90,15 +94,11 @@ func run() -> void:
 						await snap("r%d_%s" % [i+1,view])
 					if i==1:
 						var wheel := model.find_child("Wheel_FL",true,false) as Node3D
-						var piece := model.find_child("BodyPart_11",true,false) as MeshInstance3D
 						camera.global_position = point+basis*Vector3(-2.45,0.54,-2.03)
 						camera.look_at(point+basis*Vector3(-0.82,0.36,-1.14),basis.y)
 						await snap("r2_straight")
 						wheel.rotation.y = deg_to_rad(28.0)
 						await snap("r2_turn")
-						piece.hide()
-						await snap("r2_isolated")
-						piece.show()
 						wheel.rotation.y = 0.0
 				model.hide()
 	quit()
