@@ -14,7 +14,7 @@ Primer escenario principal de Circuit Rally: una ruta de montaña de punto a pun
 | F5 Streaming de segmentos | #44 | integración | Hecha: `RallyStreamer` con capas para mallas y colisiones |
 | F6 Carreras de punto a punto | #45 | niyes112 (jugabilidad) | Pendiente |
 | F7 Rally Track Studio y minimapa | #46 | integración | Hecha: inspección (sin edición visual) |
-| F8 Catálogos de assets | #47 | yecos (arte) | Pendiente |
+| F8 Catálogos de assets | #47 | yecos (arte) | Hecha: `RallyAssetCatalog` y `RallyScatter3D` en `presentation/environment/rally/` |
 | F9 Copiloto | #48 | integración + arte | Pendiente. Los datos (curvas, eventos) ya existen |
 | F10 Vehículos GT, pruebas y optimización | #49 | integración | Pendiente. Depende de PR #51 |
 | Física en pendientes y rutas abiertas | #50 | niyes112 (jugabilidad) | Pendiente |
@@ -255,7 +255,7 @@ Vistas: `chase` (detrás del coche), `side` y `aerial`. Sin distancias, hace onc
 
 - Construir un segmento bloquea entre 0,8 y 2,8 s: F5 debe hacerlo en un hilo, con caché de alturas o con menos detalle.
 - La cámara de carrera usa el `far` por defecto (4 km). Desde lo alto se verá el corte del terreno: hay que subirlo para la ruta (presentación, F10).
-- Los muros de contención (`wall_*` y zonas de `conflict`), los guardarraíles y los edificios son catálogo de F8. Hoy los desmontes 6:1 son roca y las fachadas de los túneles, un muro liso.
+- Los muros de contención, los guardarraíles y los edificios llegan con F8. Los desmontes 6:1 siguen siendo roca y las fachadas de los túneles, un muro liso.
 - Desde el km 10 se ve, al oeste, el terreno lejano bajo la niebla como un mar de nubes. Se revisará con el clima de F5 o F10.
 
 ### F4B — Colisiones (#43)
@@ -342,9 +342,55 @@ Prueba: `tests/integration/rally_track_studio_smoke.gd` (unos 30 s). Teletranspo
 
 Pendiente: editar el trazado desde la escena (mover curvas o puntos de elevación y guardar el JSON).
 
-### F8 — Assets (#47)
+### F8 — Assets (#47) — hecha
 
-Catálogos en `presentation/environment/` con escenas por familia (arquitectura colonial, fincas, vegetación, rocas, puentes, túneles, guardarraíles, señales, postes, muros, público, pórticos, mobiliario). Cada recurso provisional declara dimensiones y anclaje (base en el suelo, frente hacia la calzada) para que Mateo lo sustituya por su modelo de Blender sin tocar el código. Vegetación y repetidos con `MultiMeshInstance3D`. Nada de servicios de pago.
+Catálogo de 26 recursos provisionales en 11 familias (`presentation/environment/rally/rally_asset_catalog.gd`), colocados por segmento con `RallyScatter3D` (`rally_scatter.gd`) y dibujados con `MultiMeshInstance3D`. No se ha usado ningún servicio externo: las mallas se construyen en código con primitivas y color por vértice.
+
+| Familia | Recursos |
+| --- | --- |
+| colonial | `casa_colonial`, `iglesia_colonial`, `kiosko_plaza` |
+| finca | `casa_finca`, `secadero_cafe` |
+| vegetacion | `cafeto`, `platanera`, `eucalipto`, `palma_cera`, `arbol_niebla`, `helecho_arboreo`, `frailejon`, `arbusto`, `pajonal` |
+| rocas | `roca`, `roca_grande` |
+| guardarrail, muros | `guardarrail`, `muro_piedra` (tramos de 4 m) |
+| senales, postes | `senal_curva`, `hito_km`, `poste_electrico` |
+| publico, porticos, mobiliario | `grupo_publico`, `portico`, `farol`, `banca`, `carpa_servicio` |
+
+Puentes y túneles no están en el catálogo: su forma depende del trazado y la genera `RallyRoadBuilder3D` (F4A).
+
+**Medidas y anclaje.** Cada entrada declara tamaño (ancho X, alto Y, fondo Z), distancia de dibujo y si proyecta sombra. El origen es el centro de la base, sobre el suelo. El frente mira a -Z: hacia la calzada o, en los pórticos, hacia el coche que llega. En las piezas lineales el largo va en X. Los edificios llevan hasta 1 m de cimiento bajo el anclaje. `tools/dev/rally_asset_sheet.gd` dibuja la lámina con todos los recursos y sus medidas.
+
+**Sustituir un recurso por su modelo de Blender.** Se exporta como `assets/rally/<id>.glb`, con las mismas medidas (25 % de tolerancia), el mismo anclaje y una sola malla. El catálogo lo usa en lugar del provisional sin tocar el código. Hay que anotar su origen en [ART_DIRECTION.md](ART_DIRECTION.md).
+
+**Colocación.** Es determinista: la semilla depende de la ruta y del segmento. Se calcula en el hilo de preparación del streaming y se monta en el principal.
+
+| Qué | Dónde |
+| --- | --- |
+| Guardarraíl y muro de piedra | En los tramos con `guard_*` o `wall_*`, cada 4 m, salvo puentes y túneles |
+| Señales de curva | Fuera de las curvas lentas (3) y de las horquillas (5) |
+| Hitos y postes | Un hito cada kilómetro. Un poste eléctrico cada 50 m a la izquierda, salvo pueblo, muro, guardarraíl o precipicio |
+| Pueblo | Casas coloniales cada 15 m y faroles cada 25 m donde hay `urban` |
+| Público | Donde hay `spectators` |
+| Pórticos | En el inicio de cada sector y en la meta |
+| Plataformas del terreno | Iglesia, plaza (quiosco, bancas, faroles, casas), casas, fincas (casa, secadero, cafetal en hileras), miradores y parques (carpas) |
+| Vegetación y rocas | Por bioma, hasta 130 m de la calzada. Por encima de 2150 m, páramo. Nunca sobre calzada, plataforma, río, talud de corte ni boca de túnel |
+
+En toda la ruta: 27 277 instancias, de 461 a 1218 por segmento. La preparación tarda como máximo unos 150 ms por segmento, en un hilo aparte. El montaje de un segmento pasa de 0,47 a 1,11 ms con los recursos, según `rally_streaming_smoke`. Se agrupan por recurso en celdas de 128 m (256 m los de más de 600 m de dibujo), porque la distancia de dibujo se mide desde el centro de cada celda.
+
+Solo es visual: los guardarraíles y muros no frenan el coche hasta F4B (#43).
+
+Prueba: `tests/presentation/rally_assets_smoke.gd` (unos 8 s). Comprueba:
+- Familias, medidas, anclaje y una malla por recurso.
+- Colocación determinista y dentro del presupuesto.
+- Que los recursos de suelo no caigan sobre la calzada ni floten.
+- Iglesia, fincas, pórticos, hitos, guardarraíles y muros.
+- Que cada recurso aparezca en algún sitio, un MultiMesh por celda y ningún nodo huérfano.
+
+Pendiente:
+- Medir el rendimiento en ventana a 1080p. La conducción con ventana se cortó varias veces antes de terminar.
+- Modelos definitivos.
+- Variedad de fachadas.
+- Vegetación más allá de 130 m (hoy el terreno lejano no tiene vegetación).
 
 ### F9 — Copiloto (#48)
 
