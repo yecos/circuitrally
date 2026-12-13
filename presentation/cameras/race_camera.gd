@@ -19,6 +19,14 @@ extends Camera3D
 @export var speed_shake_strength: float = 0.055
 @export var offroad_shake_strength: float = 0.13
 
+## The close chase rig rides with the car, keeping only angular and suspension lag.
+var lock_translation := false
+var speed_look_gain := 2.8
+var _anchor := Vector3.ZERO
+
+func reset_anchor(at: Vector3) -> void:
+	_anchor = at
+
 var target: Node3D
 var state: VehicleState
 var _smoothed_target: Vector3
@@ -40,6 +48,11 @@ func _process(delta: float) -> void:
 	# Posición del coche interpolada entre pasos de física: movimiento suave a cualquier FPS.
 	var target_transform := target.get_global_transform_interpolated()
 	var target_position := target_transform.origin
+	if lock_translation:
+		var travel := target_position - _anchor
+		global_position += travel
+		_smoothed_target += travel
+	_anchor = target_position
 	var forward := -target_transform.basis.z.normalized()
 	var right := target_transform.basis.x.normalized()
 	var lateral_velocity := state.lateral_speed_body
@@ -67,7 +80,7 @@ func _process(delta: float) -> void:
 	)
 	var desired_target := (
 		target_position
-		+ forward * (look_ahead + speed_ratio * 2.8)
+		+ forward * (look_ahead + speed_ratio * speed_look_gain)
 		+ right * drift_target_offset
 		+ Vector3.UP * 0.40
 	)

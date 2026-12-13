@@ -9,10 +9,10 @@ func run() -> void:
 	var stage = load("res://scenes/development/valle_andino_playtest.tscn").instantiate()
 	root.add_child(stage)
 	current_scene = stage
-	var folder := ProjectSettings.globalize_path("res://.godot/valle_reel")
+	var folder := ProjectSettings.globalize_path("res://.godot/valle_reel16_final")
 	DirAccess.make_dir_recursive_absolute(folder)
 	var frame := 0
-	for shot in [[5.0,0,180],[603.0,1,135],[22025.0,0,150]]:
+	for shot in [[5.0,0,180],[603.0,1,285],[22025.0,0,240],[24945.0,0,150]]:
 		stage.player.autopilot_enabled = false
 		stage.player.input_enabled = false
 		stage.art_profile.mode = shot[1]
@@ -23,14 +23,19 @@ func run() -> void:
 			await process_frame
 		stage.player.input_enabled = true
 		stage.player.autopilot_enabled = true
+		var min_depth := INF
+		var max_depth := 0.0
 		for i in range(shot[2]):
 			await RenderingServer.frame_post_draw
+			var depth: float = stage.camera.global_position.distance_to(stage.player.get_global_transform_interpolated().origin)
+			min_depth = minf(depth,min_depth)
+			max_depth = maxf(depth,max_depth)
 			var image := root.get_texture().get_image()
 			if image.save_jpg("%s/%04d.jpg" % [folder,frame],0.96) != OK:
 				quit(1)
 				return
 			frame += 1
-		print("VALLE_SHOT ",shot[0]," to ",stage.distance," frames=",frame)
+		print("VALLE_SHOT ",shot[0]," to ",stage.distance," frames=",frame," distance=",min_depth,"..",max_depth)
 		if stage.distance < shot[0]+5.0:
 			quit(2)
 			return

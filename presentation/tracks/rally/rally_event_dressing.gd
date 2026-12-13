@@ -207,6 +207,7 @@ func _spectator_zone(d: float,side: float) -> bool:
 		_logo(panel-face.x*0.88+face.z*0.04,face,0.11)
 		_label(panel+face.x*0.28+face.z*0.04,"CIRCUIT RALLY",face,1.60)
 	_flag(_ground(center+b.z*3.4),b,TEAL)
+	_sail(_ground(center-b.z*3.4),b,side,GOLD)
 	var stand := _edge(f,side,10.0)
 	if _safe(stand,4.0,d):
 		for i in range(3):
@@ -306,8 +307,23 @@ func _build(parent: Node3D,index: int) -> Dictionary:
 		if _km(km):
 			counts.markers+=1
 		km+=1000.0
+	_paddock(start,end)
+	for remaining: int in [300,200,100]:
+		var d := route.stage_length()-12.0-remaining
+		if d>=start and d<end:
+			_countdown(d,remaining)
+	counts.bends = 0
+	var at_bend := maxf(70.0,ceilf((start+13.0)/10.0)*10.0)
+	while at_bend<minf(end-13.0,route.stage_length()-65.0):
+		if _bend(at_bend):
+			counts.bends+=1
+			at_bend+=80.0
+		else:
+			at_bend+=10.0
+	counts.sails = sail_count
 	var node := Node3D.new()
 	node.name="EventDressing"
+	_finish_sails(node)
 	parent.add_child(node)
 	for key: String in groups:
 		var parts := key.split(":")
@@ -367,3 +383,132 @@ func _build(parent: Node3D,index: int) -> Dictionary:
 		node.add_child(label)
 	print("VALLE_EVENT ",index," ",counts)
 	return counts
+
+# Flexible printed sails, stitched to one edge. One fabric batch per segment.
+const WIND = preload("res://presentation/tracks/rally/valle_wind.gd")
+var sails := SurfaceTool.new()
+var sail_count := 0
+
+func _sail(p: Vector3,b: Basis,side: float,accent: Color) -> void:
+	if sail_count==0:
+		sails.begin(Mesh.PRIMITIVE_TRIANGLES)
+	sail_count+=1
+	var axis := (b.x*side-b.z*0.28).normalized()
+	_box(p+Vector3.UP*2.24,Vector3(0.055,4.48,0.055),NAVY,b)
+	for j in range(20):
+		var t := j/20.0
+		var u := (j+1)/20.0
+		var low := p+Vector3.UP*(0.76+t*3.72)
+		var high := p+Vector3.UP*(0.76+u*3.72)
+		var a := low+axis*(1.02-0.98*pow(t,7.0))+Vector3.UP*0.34*(1.0-t)
+		var c := high+axis*(1.02-0.98*pow(u,7.0))+Vector3.UP*0.34*(1.0-u)
+		var tone := accent
+		if j in [0,1,5,7,9,16,17]:
+			tone = NAVY
+		elif j in [12,13]:
+			tone = WHITE
+		sails.set_color(tone)
+		for v: Vector3 in [low,a,c,low,c,high]:
+			sails.set_uv(Vector2(0.0 if v==low or v==high else 0.85,0))
+			sails.add_vertex(v)
+
+func _finish_sails(parent: Node3D) -> void:
+	if sail_count==0:
+		return
+	sails.generate_normals()
+	var cloth := MeshInstance3D.new()
+	cloth.name = "StageFlags"
+	cloth.mesh = sails.commit()
+	cloth.material_override = WIND.material(0.21,155.0,true)
+	cloth.extra_cull_margin = 0.28
+	cloth.visibility_range_end = 235.0
+	parent.add_child(cloth)
+
+func _paddock(start: float,end: float) -> void:
+	for finish in [false,true]:
+		var base := route.stage_length()-12.0 if finish else 22.0
+		for side: float in [-1.0,1.0]:
+			for i in range(-5,10):
+				var d := base+(i+0.5)*3.0
+				if d<start or d>=end or d>route.stage_length() or i in [-1,0]:
+					continue
+				var f := route.data.sample_at(d)
+				var b := _basis(f)
+				var p := _edge(f,side,0.86)
+				if not _safe(p,0.35,d):
+					continue
+				var face := Basis(b.z*side,Vector3.UP,-b.x*side)
+				for x: float in [-1.28,1.28]:
+					var foot := p+face.x*x
+					_box(foot+Vector3.UP*0.12,Vector3(0.08,0.62,0.10),NAVY,face)
+				var panel := p+Vector3.UP*0.71
+				_box(panel,Vector3(2.97,0.96,0.11),NAVY,face)
+				_box(panel+Vector3.UP*0.45,Vector3(2.99,0.065,0.13),GOLD,face)
+				_logo(panel-face.x*1.04+face.z*0.07,face,0.16)
+				_label(panel+face.x*0.36+face.z*0.075,"VALLE ANDINO" if i%2 else "CIRCUIT RALLY",face,1.96,WHITE if i%2 else GOLD)
+				if i in [-4,1,4,8]:
+					_sail(_edge(f,side,1.38),b,side,GOLD if i%2==0 else RED)
+				if i in [-4,-3,-2,1,2,3]:
+					for j in range(4):
+						var person := _ground(_edge(f,side,2.18 if finish else 1.95)+b.z*(j-1.5)*0.67)
+						if _safe(person,0.3,d):
+							_person(person+Vector3.UP*(0.0 if finish else 0.14),b*Basis(Vector3.UP,side*PI/2))
+
+# Course tape and direction boards on the outside of actual bends.
+func _bend(d: float) -> bool:
+	var f := route.data.sample_at(d)
+	var b := _basis(f)
+	var entry: Vector3 = route.data.sample_at(d-14.0).forward
+	var exit_dir: Vector3 = route.data.sample_at(d+14.0).forward
+	var change := (exit_dir-entry).dot(b.x)
+	if absf(change)<0.14:
+		return false
+	var side := -signf(change)
+	var blocked := RallyRouteData.FLAG_TUNNEL|RallyRouteData.FLAG_BRIDGE|RallyRouteData.FLAG_SPECTATORS
+	blocked |= (RallyRouteData.FLAG_CLIFF_LEFT|RallyRouteData.FLAG_WALL_LEFT) if side<0 else (RallyRouteData.FLAG_CLIFF_RIGHT|RallyRouteData.FLAG_WALL_RIGHT)
+	var points: Array[Vector3] = []
+	for i in range(7):
+		var at := d+(i-3)*3.0
+		var sample := route.data.sample_at(at)
+		var point := _edge(sample,side,1.08)
+		if int(sample.flags)&blocked or not _safe(point,0.31,at) or absf(point.y-sample.point.y)>2.0:
+			return false
+		points.append(point)
+	# A pair of tall course markers frames the taped bank without blocking the apex.
+	for end_index in [0,6]:
+		var end_frame := route.data.sample_at(d+(end_index-3)*3.0)
+		var pole := _edge(end_frame,side,1.65)
+		if _safe(pole,0.45,float(end_frame.distance)):
+			_sail(pole,_basis(end_frame),side,RED if end_index==0 else GOLD)
+	for i in range(points.size()):
+		var p := points[i]
+		_box(p+Vector3.UP*0.55,Vector3(0.065,1.1,0.065),NAVY,b)
+		if i>0:
+			var delta := p-points[i-1]
+			var along := Basis.looking_at(delta,Vector3.UP)
+			for k in range(6):
+				_box(p-delta*((k+0.5)/6.0)+Vector3.UP*0.92,Vector3(0.035,0.11,delta.length()/6.0),WHITE if k%2 else RED,along)
+		if i in [1,3,5] and (i==3 or absf(change)>0.42):
+			var face := b*Basis(Vector3.UP,-side*0.42)
+			var center := p+Vector3.UP*1.43
+			_box(center,Vector3(0.82,0.84,0.09),NAVY,face)
+			for sign_y: float in [-1.0,1.0]:
+				_box(center+face.z*0.054+Vector3.UP*sign_y*0.146,Vector3(0.50,0.155,0.025),GOLD,face*Basis(Vector3.BACK,side*sign_y*0.72))
+	return true
+
+
+func _countdown(d: float, remaining: int) -> void:
+	var f := route.data.sample_at(d)
+	if int(f.flags)&(RallyRouteData.FLAG_BRIDGE|RallyRouteData.FLAG_TUNNEL):
+		return
+	for side: float in [1.0,-1.0]:
+		var p := _edge(f,side,1.65)
+		if not _safe(p,0.60,d):
+			continue
+		var face := _basis(f)*Basis(Vector3.UP,-side*0.18)
+		_box(p+Vector3.UP*0.76,Vector3(0.09,1.52,0.09),NAVY,face)
+		var panel := p+Vector3.UP*1.80
+		_box(panel,Vector3(1.46,1.14,0.08),NAVY,face)
+		_logo(panel+Vector3.UP*0.29+face.z*0.065,face,0.165)
+		_label(panel-Vector3.UP*0.15+face.z*0.06,"%d m" % remaining,face,1.22)
+		break

@@ -8,7 +8,9 @@ const HUD = preload("res://presentation/ui/valle_hud.gd")
 var label: HUD
 const ART_PROFILE = preload("res://presentation/tracks/rally/rally_art_profile.gd")
 var art_profile = ART_PROFILE.new()
-var centered := true
+enum View { CLOSE, CHASE, HIGH }
+const CAMERA_NAMES := ["Cerca","Seguimiento","Alta"]
+var view := View.CLOSE
 var distance := 5.0
 var built := {}
 var check_time := 0.0
@@ -107,7 +109,17 @@ func _ready() -> void:
 		call_deferred("_smoke")
 
 func _apply_camera() -> void:
-	# B: centered chase composition, closer to the art references; A remains original.
+	var centered := view != View.HIGH
+	var close := view == View.CLOSE
+	camera.lock_translation = close
+	camera.reset_anchor(player.global_position)
+	camera.speed_look_gain = 0.85 if close else 2.8
+	camera.speed_fov_gain = 4.0 if close else 9.0
+	camera.drift_fov_gain = 1.2 if close else 2.4
+	camera.position_smoothing = 10.0 if close else 6.4
+	camera.target_smoothing = 11.5 if close else 8.2
+	camera.acceleration_pull_gain = 0.13 if close else 0.52
+	camera.brake_push_gain = 0.12 if close else 0.85
 	camera.height = 2.75 if centered else 6.8
 	camera.follow_distance = 6.35 if centered else 10.6
 	camera.look_ahead = 4.65 if centered else 9.8
@@ -119,6 +131,15 @@ func _apply_camera() -> void:
 	camera.max_camera_roll_deg = 0.75 if centered else 2.4
 	camera.speed_shake_strength=0.015 if centered else 0.055
 	camera.offroad_shake_strength=0.045 if centered else 0.13
+	if close:
+		camera.height = 1.98
+		camera.follow_distance = 4.65
+		camera.look_ahead = 2.98
+		camera.base_fov = 50.0
+		camera.drift_follow_limit = 0.22
+		camera.drift_look_limit = 0.46
+		camera.max_camera_roll_deg = 0.55
+		camera.speed_shake_strength = 0.008
 
 func _spawn(d: float) -> void:
 	distance = clampf(d, 5.0, route.stage_length()-5.0)
@@ -131,6 +152,8 @@ func _spawn(d: float) -> void:
 	player.rotation.z = 0.0
 	player.reset_dynamics()
 	var forward := -player.global_transform.basis.z.normalized()
+	camera.reset_anchor(player.global_position)
+	camera.fov = camera.base_fov
 	camera.global_position = player.global_position + Vector3.UP * camera.height - forward * camera.follow_distance
 	camera._smoothed_target = player.global_position + forward * camera.look_ahead
 	camera._smoothed_roll = 0.0
@@ -350,7 +373,7 @@ func _process(delta: float) -> void:
 		hud_time = 0.0
 		label.automatic = player.autopilot_enabled
 		if label.help:
-			label.debug_text = "%s · %s · %s · %d FPS · %d modelos" % [ART_PROFILE.NAMES[art_profile.mode],"B" if centered else "A", "Calidad" if quality_high else "Fluidez", Engine.get_frames_per_second(), catalogs.size()]
+			label.debug_text = "%s · %s · %s · %d FPS · %d modelos" % [ART_PROFILE.NAMES[art_profile.mode],CAMERA_NAMES[view], "Calidad" if quality_high else "Fluidez", Engine.get_frames_per_second(), catalogs.size()]
 		label.queue_redraw()
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -369,7 +392,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_H:
 			label.visible = not label.visible
 		KEY_C:
-			centered = not centered
+			view = (view+1)%CAMERA_NAMES.size()
 			_apply_camera()
 		KEY_P:
 			player.autopilot_enabled = not player.autopilot_enabled
@@ -406,12 +429,15 @@ func _smoke() -> void:
 	_spawn(5.0)
 	assert(int(event_counts[0].gates)==1)
 	assert(int(event_counts[0].service)==1)
-	centered = false
+	view = View.HIGH
 	_apply_camera()
 	assert(is_equal_approx(camera.drift_follow_limit,1.05))
-	centered = true
+	view = View.CHASE
 	_apply_camera()
 	assert(is_equal_approx(camera.drift_follow_limit,0.35))
+	view = View.CLOSE
+	_apply_camera()
+	assert(camera.lock_translation and camera.follow_distance < 5.0)
 	player.input_enabled = true
 	var start := player.global_position
 	Input.action_press("accelerate")
@@ -786,7 +812,7 @@ func _decorate_safety(parent: Node3D, idx: int) -> void:
 					continue
 				var asset := ""
 				var extra := 3.0
-				if (sector==2 or sector==6) and int(d/4.0)%24<10:
+				if (sector==2 or sector==6) and int(d/4.0)%24<10 and d<route.stage_length()-65.0 and not (int(f.flags)&RallyRouteData.FLAG_SPECTATORS):
 					asset = "rural_fence_4m"
 					extra = 2.0
 				if side==1.0 and (sector==1 or sector==2) and int(d/4.0)%16==0:
