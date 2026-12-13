@@ -19,6 +19,8 @@ var full_art := false
 var smoke := false
 var smoke_time := 0.0
 var smoke_start := Vector3.ZERO
+const EVENT_DRESSING = preload("res://presentation/tracks/rally/rally_event_dressing.gd")
+var event_counts := {}
 var safety_counts := {}
 var fallback_safety_meshes := {}
 
@@ -89,12 +91,14 @@ func _stream(d: float) -> void:
 			var node := world.build_segment(s)
 			_decorate(node, s)
 			_decorate_safety(node, s)
+			event_counts[s] = EVENT_DRESSING.build(route,node,s)
 			built[s] = true
 	for s: int in built.keys():
 		if s < index-1 or s > index+2:
 			world.free_segment(s)
 			built.erase(s)
 			safety_counts.erase(s)
+			event_counts.erase(s)
 
 func _load_art_catalogs() -> void:
 	for family: String in ["architecture","vegetation","natural","infrastructure"]:
@@ -202,6 +206,7 @@ func _smoke() -> void:
 		print("VALLE_SECTOR_OK ",i+1," ",d," safety=",safety_counts[_segment_at(d)])
 	_spawn(route.stage_length()-5.0)
 	assert(built.has(world.segment_count()-1))
+	assert(int(event_counts[world.segment_count()-1].gates)==1)
 	# Verify actual registered barrier geometry on a protected segment.
 	_spawn(10310.0)
 	await get_tree().physics_frame
@@ -211,6 +216,8 @@ func _smoke() -> void:
 	assert(safety_total > 0)
 	print("VALLE_SAFETY_OK colliders=", safety_total)
 	_spawn(5.0)
+	assert(int(event_counts[0].gates)==1)
+	assert(int(event_counts[0].service)==1)
 	centered = false
 	_apply_camera()
 	assert(is_equal_approx(camera.drift_follow_limit,1.05))
@@ -336,6 +343,16 @@ func place(groups: Dictionary,f: Dictionary,side: int,asset: String,offset: floa
 	for i in route.data.samples_near(pos.x,pos.z,radius+15.0):
 		var q: Vector3 = route.data.positions[i]
 		if Vector2(pos.x-q.x,pos.z-q.z).length()<float(route.data.widths[i])*0.5+RallyRoute.SHOULDER+radius+1.0:
+			return
+	for ev: Dictionary in route.data.events:
+		if str(ev.type)=="spectators" and float(f.distance)>=float(ev.start)-5.0 and float(f.distance)<=float(ev.end)+5.0 and offset<14.0:
+			return
+	for pf: Dictionary in route.terrain.platforms:
+		if str(pf.name) not in ["parque_asistencia_salida","parque_cerrado_meta"]:
+			continue
+		var delta := Vector2(pos.x,pos.z)-(pf.center as Vector2)
+		var axis: Vector2 = pf.axis
+		if absf(delta.dot(axis))<float(pf.half_along)+radius and absf(delta.dot(Vector2(-axis.y,axis.x)))<float(pf.half_across)+radius:
 			return
 	pos.y = route.terrain_height(pos)
 	var slope := maxf(absf(route.terrain_height(pos+Vector3(radius,0,0))-pos.y),absf(route.terrain_height(pos+Vector3(0,0,radius))-pos.y))

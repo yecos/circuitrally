@@ -46,3 +46,13 @@ Comprueba carga de los seis sectores y último segmento, cambio A/B y movimiento
 - Se descartan posiciones de protección que invadan otra curva según el contrato de la ruta. No se alteraron los datos de ruta ni el controlador de conducción.
 - Prueba Linux: seis sectores, segmento final, 759 formas de protección en la ventana del km 10,31 y avance de 19,87 m con acelerador. Consulta de rayos en segmento 20: 233 formas, intersección con protección y centro de carretera libre en el punto comprobado.
 - Pendiente: revisar visualmente los empalmes, orientación de señales, impacto conduciendo a velocidad, colisiones en todos los tramos, rendimiento y fuga de objetos al cerrar (12 instancias en smoke). No es validación de producción.
+
+## Ambientación de competición (prototipo)
+
+- Pórticos de salida y meta visuales, a 12 m del inicio y 12 m antes de la meta de simulación. No modifican cronometraje ni límites de la etapa.
+- Dos parques de asistencia, vehículos médicos y de organización, carpas, señalética, banderas, público y gradas estilizadas, creados con geometría original procedural y colores provisionales de Circuit Rally. No son modelos finales de alta fidelidad.
+- Se usan los eventos de espectadores y las plataformas del terreno; se reserva espacio de la dispersión de vegetación y edificios. Las señales kilométricas se omiten donde el terreno o la carretera no permiten colocarlas con seguridad.
+- La geometría se agrupa por material y forma (MultiMesh) y se descarga con su segmento. No se agregan colisiones para público, decoración ni mobiliario.
+- Validación aislada de los 50 segmentos: 2 pórticos, 11 zonas de público, 2 parques, 18 señales kilométricas y 970 piezas de geometría.
+- Reproducir: `godot --headless --path . --script tests/presentation/rally_event_dressing_smoke.gd`.
+- Pendiente: revisión visual a cámara de carrera, sustitución de vehículos/público provisionales por modelos definitivos, identidad gráfica aprobada, iluminación por bioma, rendimiento y pruebas de conducción de largo recorrido.
