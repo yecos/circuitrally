@@ -44,13 +44,21 @@ var stats := {
 	"misses": 0, "prepare_ms_max": 0.0,
 }
 
-func setup(rally_route: RallyRoute, stream_layers: Array[SegmentStreamLayer]) -> void:
+## stream_layers: capas SegmentStreamLayer. Se recibe sin tipo a propósito: en
+## Godot 4.7, una variable Array[SegmentStreamLayer] en el script que llama deja
+## los scripts vivos al salir («resources still in use at exit»). Mejor add_layer().
+func setup(rally_route: RallyRoute, stream_layers: Array = []) -> void:
 	route = rally_route
-	layers = stream_layers
+	layers.clear()
 	_built.clear(); _tasks.clear(); _ready.clear(); _wanted.clear(); _priority.clear()
-	for layer in layers:
-		layer.prepare_threads()
-		_built.append({}); _tasks.append({}); _ready.append({}); _wanted.append({}); _priority.append([])
+	for layer: SegmentStreamLayer in stream_layers:
+		add_layer(layer)
+
+## Añade una capa. Antes de que empiece el streaming (o con la ventana vacía).
+func add_layer(layer: SegmentStreamLayer) -> void:
+	layer.prepare_threads()
+	layers.append(layer)
+	_built.append({}); _tasks.append({}); _ready.append({}); _wanted.append({}); _priority.append([])
 
 func segment_count() -> int:
 	return route.data.segments.size() if route and route.data else 0

@@ -24,8 +24,8 @@ func _init() -> void:
 	world.build_base()
 	var streamer := RallyStreamer.new()
 	scene.add_child(streamer)
-	var layers: Array[SegmentStreamLayer] = [RallyVisualLayer.create(world)]
-	streamer.setup(route, layers)
+	streamer.setup(route)
+	streamer.add_layer(RallyVisualLayer.create(world))
 	var car := Node3D.new()
 	scene.add_child(car)
 	car.global_position = route.frame_at_distance(from).point

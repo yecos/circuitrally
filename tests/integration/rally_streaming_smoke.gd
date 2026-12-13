@@ -50,8 +50,9 @@ func _init() -> void:
 	var streamer := RallyStreamer.new()
 	streamer.name = "RallyStreamer"
 	scene.add_child(streamer)
-	var layer_list: Array[SegmentStreamLayer] = [visual, collision]
-	streamer.setup(route, layer_list)
+	streamer.setup(route)
+	streamer.add_layer(visual)
+	streamer.add_layer(collision)
 	streamer.focus.append(car)
 	streamer.rivals.append(rival)
 
