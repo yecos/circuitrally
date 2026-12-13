@@ -4,6 +4,7 @@ var route: RallyRoute
 var world: RallyWorld3D
 var player: ArcadeCarController3D
 var camera: RaceCamera3D
+var speed_effect: SpeedEffect3D
 const HUD = preload("res://presentation/ui/valle_hud.gd")
 var label: HUD
 const ART_PROFILE = preload("res://presentation/tracks/rally/rally_art_profile.gd")
@@ -118,7 +119,6 @@ func _load_stage() -> void:
 	# The GT candidate already has baked headlights/taillights. Hide the
 	# temporary floating rectangular light markers for this daytime art test.
 	if presenter._visual.has_meta("gt_art_candidate"):
-		_finish_body(presenter._visual)
 		# Local spill on the baked lenses. No floating emissive rectangles.
 		for side: float in [-1.0, 1.0]:
 			var lamp := OmniLight3D.new()
@@ -139,6 +139,11 @@ func _load_stage() -> void:
 	camera.state = player.state
 	camera.far = 12000.0
 	add_child(camera)
+	speed_effect = SpeedEffect3D.new()
+	speed_effect.state = player.state
+	speed_effect.target = player
+	speed_effect.camera = camera
+	add_child(speed_effect)
 	_apply_camera()
 	var ui := CanvasLayer.new()
 	ui.layer = 21
@@ -273,7 +278,7 @@ func _apply_camera() -> void:
 	camera.lock_translation = close
 	camera.reset_anchor(player.global_position)
 	camera.speed_look_gain = 0.85 if close else 2.8
-	camera.speed_fov_gain = 4.0 if close else 9.0
+	camera.speed_fov_gain = 11.0 if close else 14.0
 	camera.drift_fov_gain = 1.2 if close else 2.4
 	camera.position_smoothing = 10.0 if close else 6.4
 	camera.target_smoothing = 11.5 if close else 8.2
@@ -524,6 +529,8 @@ func _apply_quality() -> void:
 	if art_profile.env!=null:
 		art_profile.env.ssao_enabled=quality_high
 		art_profile.sun.directional_shadow_max_distance=180.0 if quality_high else 95.0
+	if speed_effect:
+		speed_effect.enabled=quality_high
 
 func _load_art_catalogs() -> void:
 	for family: String in ["architecture","vegetation","natural","infrastructure"]:
@@ -1068,27 +1075,6 @@ func _decorate_safety(parent: Node3D, idx: int) -> void:
 		instances += transforms.size()
 	safety_counts[idx] = {"colliders":total,"instances":instances}
 	print("VALLE_PROTECTION ",idx," colliders=",total," models=",instances)
-
-# Keep the authored PBR maps. Only large shell panels receive a clear top coat.
-
-func _finish_body(car: Node3D) -> void:
-	var coated := 0
-	for child in car.find_children("*", "MeshInstance3D", true, false):
-		var part := child as MeshInstance3D
-		var size := part.get_aabb().size
-		if size.max_axis_index() == Vector3.AXIS_Y or maxf(size.x, size.z) < 2.2:
-			continue
-		for i in range(part.mesh.get_surface_count()):
-			var source := part.get_active_material(i) as StandardMaterial3D
-			if source == null or source.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
-				continue
-			var paint := source.duplicate() as StandardMaterial3D
-			paint.clearcoat_enabled = true
-			paint.clearcoat = 0.52
-			paint.clearcoat_roughness = 0.21
-			part.set_surface_override_material(i, paint)
-			coated += 1
-	print("VALLE_CLEARCOAT panels=", coated)
 
 func _smoke() -> void:
 	player.input_enabled = false

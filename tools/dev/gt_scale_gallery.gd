@@ -33,7 +33,7 @@ func run() -> void:
 		for scale_factor: float in [0.70,1.0]:
 			var model := load("res://assets/vehicles/gt_r%d/gt_r%d_lod0.glb" % [i,i]).instantiate() as Node3D
 			stage.add_child(model)
-			stage._finish_body(model)
+			RaceCarVisual3D.satin_finish(model)
 			model.hide()
 			cars.append(model)
 	var narrow := 0.0

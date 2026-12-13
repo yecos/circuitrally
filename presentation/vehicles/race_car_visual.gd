@@ -62,6 +62,27 @@ static func add_gt_light_markers(model: Node3D) -> void:
 			marker.position = Vector3(x, height, float(spec[1]))
 			model.add_child(marker)
 
+## Acabado satinado para los GT. Sus mapas traen casi un espejo: se quita el mapa
+## de rugosidad y se baja el metal y el brillo especular. Color y relieve no cambian.
+## La copia queda guardada en el material de origen y la comparten todos los coches.
+static func satin_finish(car: Node3D) -> void:
+	for node in car.find_children("*", "MeshInstance3D", true, false):
+		var part := node as MeshInstance3D
+		var wheel := String(part.name).begins_with("Wheel")
+		for i in range(part.mesh.get_surface_count()):
+			var source := part.mesh.surface_get_material(i) as StandardMaterial3D
+			if source == null or source.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+				continue
+			if not source.has_meta("satin"):
+				var satin := source.duplicate() as StandardMaterial3D
+				satin.roughness_texture = null
+				satin.roughness = 0.68 if wheel else 0.52
+				satin.metallic = 0.45 if wheel else 0.22
+				satin.metallic_specular = 0.32
+				satin.clearcoat_enabled = false
+				source.set_meta("satin", satin)
+			part.set_surface_override_material(i, source.get_meta("satin"))
+
 static func build(parent: Node3D, body_color: Color, accent_color: Color = Color("#f6f4ed")) -> Dictionary:
 	# Local art test: preserve the simulation footprint and use the new GT meshes.
 	var palette: Array[Color] = [Color("#ef4052"), Color("#2f7fff"), Color("#ffd33f"), Color("#a858e8"), Color("#35c977"), Color("#f5f5f2")]
@@ -79,6 +100,7 @@ static func build(parent: Node3D, body_color: Color, accent_color: Color = Color
 			candidate.set_meta("gt_art_candidate", true)
 			candidate.set_meta("gt_variant", variant)
 			add_gt_light_markers(candidate)
+			satin_finish(candidate)
 			parent.add_child(candidate)
 			print("GT_ART_RACE variant=", variant, " wheels=", candidate_wheels.size())
 			return {"root": candidate, "wheels": candidate_wheels}

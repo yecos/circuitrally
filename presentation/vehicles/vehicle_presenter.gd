@@ -294,6 +294,7 @@ func _switch_gt_lod(target: int) -> void:
 	replacement.set_meta("gt_art_candidate", true)
 	replacement.set_meta("gt_variant", variant)
 	RaceCarVisual3D.add_gt_light_markers(replacement)
+	RaceCarVisual3D.satin_finish(replacement)
 	var old := _visual
 	remove_child(old)
 	replacement.name = "RaceCarVisual"
