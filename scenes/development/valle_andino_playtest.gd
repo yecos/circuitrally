@@ -119,6 +119,7 @@ func _load_stage() -> void:
 	# The GT candidate already has baked headlights/taillights. Hide the
 	# temporary floating rectangular light markers for this daytime art test.
 	if presenter._visual.has_meta("gt_art_candidate"):
+		_finish_body(presenter._visual)
 		# Local spill on the baked lenses. No floating emissive rectangles.
 		for side: float in [-1.0, 1.0]:
 			var lamp := OmniLight3D.new()
@@ -1118,3 +1119,24 @@ func _smoke() -> void:
 	assert(player.global_position.distance_to(start)>2.0)
 	print("HGE_VALLE_PLAYTEST_OK distance_moved=",player.global_position.distance_to(start)," full_art=",full_art)
 	get_tree().quit()
+
+# Franjas laterales de cada GT. La pintura la ajusta RaceCarVisual3D.satin_finish.
+func _finish_body(car: Node3D) -> void:
+	if not car.has_meta("gt_art_candidate"):
+		car.scale = Vector3.ONE * 0.70
+		car.set_meta("gt_art_candidate",true)
+	if car.has_meta("gt_art_finished"):
+		return
+	car.set_meta("gt_art_finished",true)
+	var variant := int(car.get_meta("gt_variant",1))
+	for side: float in [-1.0,1.0]:
+		var sill := RaceCarVisual3D.box(Vector3(0.035,0.07,2.25),Vector3(side*0.91,0.255,0.03),_paint_accent(variant))
+		sill.name = "GT_SideAccent"
+		car.add_child(sill)
+
+func _paint_accent(variant: int) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = [Color("#e9f0f4"),Color("#ffd5b7"),Color("#222b35"),Color("#f27a32")][clampi(variant-1,0,3)]
+	mat.roughness = 0.52
+	mat.metallic = 0.22
+	return mat
