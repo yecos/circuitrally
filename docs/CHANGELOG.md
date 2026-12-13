@@ -6,6 +6,7 @@
 - Editar la pista de noche ya no devuelve los focos a su intensidad inicial.
 - Cerrar la ventana del juego ya no deja generadores de sonido sin liberar: se espera a que el servidor de audio los suelte antes de salir.
 - Art Studio y las pruebas que crean sonido también esperan antes de salir. La espera es común (`CleanExit`, 0,25 s). En Linux, 0,05 s no siempre bastaba y 0,1 s sí; se deja margen para la CI de Windows.
+- Los coches ya no se dibujan 0,48 m por encima de la calzada: `VehicleState.ride_height` dice al presentador cuánto bajar el modelo. Ocurría desde la v7.2 en todas las pistas.
 
 ### Cambiado
 - El código se divide en `presentation/`, `gameplay/` y `core/`. La simulación, el contenido del mundo y la imagen no cambian: ver las huellas en los PR.

@@ -10,6 +10,9 @@ signal impact_registered(impact_speed_mps: float, impulse_ns: float)
 var active: bool = false
 
 # Movimiento
+## m, altura del origen del coche sobre la superficie que pisa. La presentación
+## baja el modelo esta distancia para apoyar las ruedas en la calzada.
+var ride_height: float = 0.0
 var speed_kmh: float = 0.0
 var longitudinal_speed: float = 0.0  ## m/s, + hacia delante
 var lateral_speed_body: float = 0.0  ## m/s, + hacia la derecha
