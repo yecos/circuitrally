@@ -79,8 +79,8 @@ func _init() -> void:
 	# Antelación: unos 3 s, con mínimo.
 	assert(RallyPacenotes.lead_distance(10.0) == RallyPacenotes.LEAD_MIN)
 	assert(is_equal_approx(RallyPacenotes.lead_distance(40.0), 120.0))
-	var slow := RallyPacenotes.upcoming(notes, 100.0, RallyPacenotes.lead_distance(20.0))
-	var fast := RallyPacenotes.upcoming(notes, 100.0, RallyPacenotes.lead_distance(70.0))
+	var slow := RallyPacenotes.upcoming(notes, 130.0, RallyPacenotes.lead_distance(20.0))
+	var fast := RallyPacenotes.upcoming(notes, 130.0, RallyPacenotes.lead_distance(70.0))
 	assert(slow.size() == 1 and notes[slow[0]].distance == 180.0, str(slow))
 	assert(fast.size() >= slow.size() and notes[fast[0]].distance == 180.0)
 	assert(RallyPacenotes.first_index_after(notes, 0.0) == 0 and RallyPacenotes.first_index_after(notes, 181.0) == 1)

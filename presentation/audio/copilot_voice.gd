@@ -23,7 +23,10 @@ var _player: AudioStreamPlayer
 var _playback: AudioStreamGeneratorPlayback
 
 func _ready() -> void:
-	var voices := DisplayServer.tts_get_voices_for_language("es")
+	# Sin la voz del sistema activada en el proyecto, pedirla da error en Linux.
+	var voices := PackedStringArray()
+	if ProjectSettings.get_setting("audio/general/text_to_speech", false):
+		voices = DisplayServer.tts_get_voices_for_language("es")
 	if not voices.is_empty():
 		_voice_id = voices[0]
 		mode = "tts"
