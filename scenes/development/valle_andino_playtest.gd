@@ -23,6 +23,10 @@ const EVENT_DRESSING = preload("res://presentation/tracks/rally/rally_event_dres
 var event_counts := {}
 var safety_counts := {}
 var fallback_safety_meshes := {}
+## Rivales con los otros modelos GT: las libreas de rival eligen GT-R2, GT-R3 y GT-R4.
+const RIVAL_COUNT := 5
+const RIVAL_GAP := 30.0
+var rivals: Array[AIRacer3D] = []
 
 func _ready() -> void:
 	InputActions.register_defaults()
@@ -54,6 +58,7 @@ func _ready() -> void:
 	label.add_theme_constant_override("shadow_offset_y", 2)
 	ui.add_child(label)
 	_spawn(5.0)
+	_spawn_rivals()
 	print("VALLE_PLAYTEST_READY length=", route.stage_length(), " segments=", world.segment_count())
 	if smoke:
 		call_deferred("_smoke")
@@ -77,6 +82,33 @@ func _spawn(d: float) -> void:
 	camera._smoothed_target = player.global_position + forward * camera.look_ahead
 	camera._smoothed_roll = 0.0
 	camera.look_at(camera._smoothed_target, Vector3.UP)
+
+## Coloca los rivales escalonados por delante del jugador, alternando carril.
+func _spawn_rivals() -> void:
+	var styles := ["smooth", "balanced", "late_braker", "drifter", "aggressive"]
+	for i in range(RIVAL_COUNT):
+		var ai: AIRacer3D
+		if i < rivals.size():
+			ai = rivals[i]
+		else:
+			ai = AIRacer3D.new()
+			ai.name = "Rival%d" % (i + 1)
+			ai.track = route
+			ai.speed_mps = 22.0 + float(i) * 0.8
+			ai.driver_skill = clampf(0.82 + float(i) * 0.03, 0.0, 1.0)
+			ai.aggression = clampf(0.38 + float(i) * 0.12, 0.0, 1.0)
+			ai.driving_style = styles[i]
+			ai.line_phase = float(i) * 1.37
+			ai.lane_offset = 0.9 if i % 2 == 0 else -0.9
+			add_child(ai)
+			VehiclePresenter3D.attach(ai, ai.state, VehicleLiveries.rival(i), route)
+			rivals.append(ai)
+		var d := clampf(distance + RIVAL_GAP * float(i + 1), 5.0, route.stage_length() - 5.0)
+		ai.progress_ratio = d / route.get_length()
+		var spawn := route.spawn_transform(d, ai.ride_height)
+		spawn.origin += spawn.basis.x * ai.lane_offset
+		ai.global_transform = spawn
+		ai.reset_dynamics()
 
 func _segment_at(d: float) -> int:
 	for s: Dictionary in route.data.segments:
@@ -174,7 +206,7 @@ func _process(delta: float) -> void:
 			update_lods()
 	if not smoke:
 		var sector := route.data.sector_at(distance)
-		label.text = "VALLE ANDINO | %s | %.2f / %.2f km | %.0f km/h\nCámara %s • %s | WASD / flechas • ESP freno • SHIFT turbo\nC: cámara A/B   P: piloto auto   F1–F6: sector   R: recuperar   ESC: salir\nArte: %s | protecciones por sector | sin cronometraje oficial" % [sector.name,distance/1000.0,route.stage_length()/1000.0,player.speed_kmh,"B centrada" if centered else "A actual","AUTO" if player.autopilot_enabled else "MANUAL","24 modelos originales" if full_art else "paquete no instalado"]
+		label.text = "VALLE ANDINO | %s | %.2f / %.2f km | %.0f km/h\nCámara %s • %s | WASD / flechas • ESP freno • SHIFT turbo\nC: cámara A/B   P: piloto auto   F1–F6: sector   R: recuperar   N: rivales delante   ESC: salir\nArte: %s | protecciones por sector | sin cronometraje oficial" % [sector.name,distance/1000.0,route.stage_length()/1000.0,player.speed_kmh,"B centrada" if centered else "A actual","AUTO" if player.autopilot_enabled else "MANUAL","24 modelos originales" if full_art else "paquete no instalado"]
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
@@ -187,6 +219,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			player.autopilot_enabled = not player.autopilot_enabled
 		KEY_R:
 			_spawn(distance)
+		KEY_N:
+			_spawn_rivals()
 		KEY_ESCAPE:
 			get_tree().quit()
 		_:
