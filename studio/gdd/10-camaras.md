@@ -5,7 +5,7 @@ categoria: Jugabilidad
 orden: 10
 estado: en revisión
 etiquetas: [camara, rally, seguimiento]
-fuentes: [docs/ARCHITECTURE.md, studio/galeria/img-20261212-46c4b0.json, studio/galeria/img-20261212-8c90bf.json, studio/galeria/img-20261212-01bff0.json]
+fuentes: [docs/ARCHITECTURE.md, studio/galeria/img-20261212-f82478.json, studio/galeria/img-20261212-46c4b0.json, studio/galeria/img-20261212-8c90bf.json, studio/galeria/img-20261212-01bff0.json]
 ---
 
 Implementado en `presentation/cameras/`: cámara de carrera (`race_camera.gd`) y repetición (`replay_manager.gd`, tecla R). La repetición pide la pose al coche y no lo mueve.
@@ -41,3 +41,20 @@ Prototipo local aislado: ruta Valle Andino e38e5c2, cámara de develop fa1989b, 
 - Ascenso del Cóndor (10,31 km, pendiente): ambas x≈50,0%.
 
 Capturas reales registradas en la Galería: `img-20261212-0f70b6`, `img-20261212-4cb0e7`, `img-20261212-ecac91`, `img-20261212-854eb5`, `img-20261212-06ff4b`, `img-20261212-ff5e86`. La variante B es candidata para validar en conducción real, no una configuración definitiva. Quedan pendientes las pruebas dinámicas de estabilidad, oclusiones, rasantes y rendimiento. El escenario todavía presenta materiales básicos y taludes facetados; la prueba no valida la calidad gráfica final.
+
+## Cámara por defecto según los referentes — 12/12/2026
+
+Se adopta como cámara por defecto de `RaceCamera3D` (circuito y Valle Andino) un encuadre más bajo y cercano, comparado con capturas reales en Valle Andino (`tools/dev/camera_capture.gd`, galería `img-20261212-f82478`):
+
+| Parámetro | Anterior | Nuevo |
+| --- | --- | --- |
+| Altura | 6,8 m | 3,6 m |
+| Distancia | 10,6 m | 5,6 m |
+| Anticipación | 9,8 m | 4,0 m |
+| Punto de mira sobre el coche | 0,40 m | 0,6 m (nuevo `look_height`) |
+| FOV base / ganancia por velocidad | 46,5° / 9° | 58° / 8° |
+| Desplazamiento lateral, anticipación lateral, roll | 1,05 m, 3 m, 2,4° | 0,35 m, 0,85 m, 0,75° (variante B) |
+
+Resultado en las capturas: el horizonte y las montañas quedan visibles en la parte alta, el coche en el tercio inferior y la carretera se lee por delante, como en `46c4b0` y `8c90bf`. Se probaron otras cuatro variantes (altura 3,8–5,0 m, FOV 48–60°); las más altas miraban demasiado al suelo. En Valle Andino la tecla C alterna con la cámara anterior (A).
+
+Pendiente: validación en conducción real con teclado y mando (horquillas, derrapes, rasantes, oclusión con taludes) y conformidad de ambos desarrolladores (#4).

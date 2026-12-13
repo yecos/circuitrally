@@ -1,21 +1,25 @@
 class_name RaceCamera3D
 extends Camera3D
 
-@export var height: float = 6.8
-@export var follow_distance: float = 10.6
-@export var look_ahead: float = 9.8
+## Valores por defecto según los referentes del Hub (studio/gdd/10-camaras.md):
+## persecución baja y centrada, horizonte visible y coche en el tercio inferior.
+@export var height: float = 3.6
+@export var follow_distance: float = 5.6
+@export var look_ahead: float = 4.0
+## Altura sobre el coche del punto al que mira la cámara, en metros.
+@export var look_height: float = 0.6
 @export var position_smoothing: float = 6.4
 @export var target_smoothing: float = 8.2
-@export var base_fov: float = 46.5
-@export var speed_fov_gain: float = 9.0
-@export var drift_look_gain: float = 0.26
-@export var drift_follow_gain: float = 0.075
-@export var drift_follow_limit: float = 1.05
-@export var drift_look_limit: float = 3.0
+@export var base_fov: float = 58.0
+@export var speed_fov_gain: float = 8.0
+@export var drift_look_gain: float = 0.08
+@export var drift_follow_gain: float = 0.025
+@export var drift_follow_limit: float = 0.35
+@export var drift_look_limit: float = 0.85
 @export var drift_fov_gain: float = 2.4
 @export var brake_push_gain: float = 0.85
 @export var acceleration_pull_gain: float = 0.52
-@export var max_camera_roll_deg: float = 2.4
+@export var max_camera_roll_deg: float = 0.75
 @export var speed_shake_strength: float = 0.055
 @export var offroad_shake_strength: float = 0.13
 
@@ -69,7 +73,7 @@ func _process(delta: float) -> void:
 		target_position
 		+ forward * (look_ahead + speed_ratio * 2.8)
 		+ right * drift_target_offset
-		+ Vector3.UP * 0.40
+		+ Vector3.UP * look_height
 	)
 
 	var position_weight := 1.0 - exp(-position_smoothing * delta)

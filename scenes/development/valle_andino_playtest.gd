@@ -124,7 +124,14 @@ func _update_hud() -> void:
 			ahead += 1
 	race_state.position = ahead + 1
 
+## B: cámara según los referentes (valores por defecto de RaceCamera3D). A: la cámara anterior, alta y lejana.
 func _apply_camera() -> void:
+	camera.height = 3.6 if centered else 6.8
+	camera.follow_distance = 5.6 if centered else 10.6
+	camera.look_ahead = 4.0 if centered else 9.8
+	camera.look_height = 0.6 if centered else 0.40
+	camera.base_fov = 58.0 if centered else 46.5
+	camera.speed_fov_gain = 8.0 if centered else 9.0
 	camera.drift_follow_gain = 0.025 if centered else 0.075
 	camera.drift_follow_limit = 0.35 if centered else 1.05
 	camera.drift_look_gain = 0.08 if centered else 0.26
@@ -269,9 +276,11 @@ func _process(delta: float) -> void:
 		if full_art:
 			update_lods()
 		_update_hud()
+	# La línea de estado aparece cuando se desvanece la ayuda de controles del HUD.
+	label.visible = stage_time > RaceHUD.CONTROLS_VISIBLE_SECONDS + 1.0
 	if not smoke:
 		var sector := route.data.sector_at(distance)
-		label.text = "%s  ·  Cámara %s  ·  %s  ·  Arte: %s  ·  C/P/F1–F6/R/N  ·  ESC salir" % [sector.name,"B centrada" if centered else "A actual","AUTO" if player.autopilot_enabled else "MANUAL","24 modelos originales" if full_art else "paquete no instalado"]
+		label.text = "%s  ·  Cámara %s  ·  %s  ·  Arte: %s  ·  C/P/F1–F6/R/N  ·  ESC salir" % [sector.name,"B referentes" if centered else "A anterior","AUTO" if player.autopilot_enabled else "MANUAL","24 modelos originales" if full_art else "paquete no instalado"]
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
