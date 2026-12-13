@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "titulo": "Prueba cámara A — Ascenso del Cóndor — 10,31 km",
+  "descripcion": "Pose controlada; no carrera conducida. Pendiente, estado de 95 km/h. Variante A: cámara actual, sin vibración.",
+  "autor": "Mateo Yepes / asistente",
+  "herramienta": "Godot 4.7.2 Forward+",
+  "archivo": "studio/galeria/media/2026/camara-ab-3-a-a2101460.png",
+  "tipo": "captura",
+  "categoria": "Jugabilidad",
+  "etiquetas": [
+    "camara",
+    "valle-andino",
+    "gt-r1",
+    "prueba-ab",
+    "a"
+  ],
+  "proyecto": "CircuitRally",
+  "sector": "Ascenso del Cóndor — 10,31 km",
+  "vehiculo": "GT-R1 #07 Azul",
+  "escena": "tools/dev/camera_ab_preview.gd (prototipo local)",
+  "version": "Prototipo A/B: ruta e38e5c2 + cámara de develop fa1989b + entorno artístico local + GT-R1",
+  "estado": "En revisión",
+  "observaciones": "Pose controlada; no carrera conducida. Pendiente, estado de 95 km/h. Variante A: cámara actual, sin vibración.",
+  "relacionados": [
+    "img-20261212-46c4b0",
+    "img-20261212-8c90bf"
+  ],
+  "procedencia": "Captura real del motor Godot en prototipo aislado. No generada con IA.",
+  "licencia": "Material de trabajo interno del proyecto; derechos de los modelos según sus fichas de origen.",
+  "id": "img-20261212-06ff4b",
+  "fecha": "2026-12-13"
+}
