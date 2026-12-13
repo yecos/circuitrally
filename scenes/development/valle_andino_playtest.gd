@@ -24,6 +24,7 @@ var smoke_time := 0.0
 var smoke_start := Vector3.ZERO
 const EVENT_DRESSING = preload("res://presentation/tracks/rally/rally_event_dressing.gd")
 var event_counts := {}
+const VERGE_ART = preload("res://presentation/tracks/rally/rally_verge_art.gd")
 var safety_counts := {}
 var fallback_safety_meshes := {}
 
@@ -67,9 +68,9 @@ func _ready() -> void:
 
 func _apply_camera() -> void:
 	# B: centered chase composition, closer to the art references; A remains original.
-	camera.height = 4.8 if centered else 6.8
-	camera.follow_distance = 7.6 if centered else 10.6
-	camera.look_ahead = 6.4 if centered else 9.8
+	camera.height = 3.7 if centered else 6.8
+	camera.follow_distance = 6.8 if centered else 10.6
+	camera.look_ahead = 6.5 if centered else 9.8
 	camera.base_fov = 50.0 if centered else 46.5
 	camera.drift_follow_gain = 0.025 if centered else 0.075
 	camera.drift_follow_limit = 0.35 if centered else 1.05
@@ -105,6 +106,7 @@ func _stream(d: float) -> void:
 			_decorate(node, s)
 			_decorate_safety(node, s)
 			event_counts[s] = EVENT_DRESSING.build(route,node,s)
+			VERGE_ART.build(route,node,s)
 			built[s] = true
 	for s: int in built.keys():
 		if s < index-1 or s > index+2:
@@ -299,6 +301,8 @@ func decorate(parent: Node3D,idx: int) -> void:
 						if idx==0 and d>95.0 and d<104.0 and side==1:
 							building="town_church"
 						place(groups,f,side,building,6.7,1,1.0,true)
+						if idx<3:
+							place(groups,f,side,building,15.5,1,1.0,true)
 					place(groups,f,side,"broad_tree",18.0+rng.randf_range(0.0,8.0),2,0.9,false)
 				2:
 					for off in [4.0,6.8,9.6,12.4,15.2,18.0,20.8]:
@@ -331,6 +335,8 @@ func decorate(parent: Node3D,idx: int) -> void:
 						var tree := "cloud_tree" if rng.randf()<0.6 else "broad_tree"
 						place(groups,f,side,tree,off,2,rng.randf_range(0.8,1.15),false)
 					place(groups,f,side,"fern",4.0,2,1.0,false)
+					for off: float in [4.8,7.0,12.0]:
+						place(groups,f,side,"plantain" if rng.randf()<0.45 else "fern",off,2,rng.randf_range(0.75,1.2),false)
 			# Small, clustered plants at the verge; larger silhouettes farther uphill.
 			var guard := RallyRouteData.FLAG_GUARD_LEFT if side<0 else RallyRouteData.FLAG_GUARD_RIGHT
 			var wall := RallyRouteData.FLAG_WALL_LEFT if side<0 else RallyRouteData.FLAG_WALL_RIGHT

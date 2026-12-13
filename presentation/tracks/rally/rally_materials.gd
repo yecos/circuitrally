@@ -14,7 +14,12 @@ static func surface(name: String) -> Material:
 		"gravel":
 			return _cached("gravel", _gravel)
 		_:
-			return _cached("asphalt", WorldMaterials3D.road_material)
+			return _cached("asphalt", _rally_asphalt)
+
+static func _rally_asphalt() -> Material:
+	var mat := WorldMaterials3D.road_material()
+	mat.set_shader_parameter("rally_detail",1.0)
+	return mat
 
 static func shoulder() -> Material:
 	return _cached("shoulder", _gravel)
@@ -107,10 +112,10 @@ void vertex() {
 void fragment() {
 	vec2 p = world_pos.xz;
 	float grain = hash21(floor(p * 34.0));
-	float stones = smoothstep(0.78, 0.95, hash21(floor(p * 9.0) + 3.0));
+	float stones = smoothstep(0.77, 0.96, noise2(p * 12.0 + 3.0));
 	float patches = fbm(p * 0.35);
 	vec3 base = mix(vec3(0.085, 0.075, 0.062), vec3(0.15, 0.135, 0.11), patches);
-	base *= 0.86 + grain * 0.18;
+	base *= 0.82 + grain * 0.14 + noise2(p*1.7)*0.19;
 	base = mix(base, vec3(0.22, 0.21, 0.19), stones * 0.5);
 	ALBEDO = base * mix(1.0, 0.62, wetness);
 	ROUGHNESS = mix(0.96, 0.4, wetness);

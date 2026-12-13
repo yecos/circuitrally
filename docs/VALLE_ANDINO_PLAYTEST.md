@@ -75,3 +75,12 @@ Comprueba carga de los seis sectores y último segmento, cambio A/B y movimiento
 - Validación de mallas: 6018 muestras, error máximo de calzada 0,014 m, uniones de teselas y segmentos verificadas; segmento inicial 87040 triángulos de terreno.
 - Capturas reales de cámara B en los km 10,31, 14,2 y 22. En los segmentos 20 y 28 se generan 238 y 760 instancias decorativas, frente a 178 y 506 en V3.
 - Pendiente: taludes de roca de mayor detalle, eliminar huecos y repetición de vegetación, revisión de rendimiento en conducción, modelos finales de personas y asistencia y fusión con rivales. Las capturas muestran una mejora incremental; no son un acabado definitivo.
+
+## V5 — acercamiento a los referentes de arte
+- Pórtico visual de salida a 22 m (solo decoración, sin cronometraje), gráfica original de damero, semáforos decorativos, banderas tricolor, paneles de público y carpas con identidad de carrera.
+- Cámara B: altura 3,7 m, distancia 6,8 m y anticipación 6,5 m. Cámara A conservada.
+- Material de asfalto con variación espacial en metros y detalle de grano filtrado por distancia, activado solo en el rally.
+- Fachadas adicionales detrás de espectadores del pueblo y más plantas en bosque; pastos de bajo coste por MultiMesh, sin colisión ni sombra dinámica, con exclusión de calzada y plataformas.
+- Carteles de sector sujetos a comprobación de espacio: solo se confirmó el de Pueblo Andino; los demás necesitan emplazamiento manual.
+- Prueba de decoración: 50 segmentos, 2 pórticos, 11 zonas de público, 2 parques de asistencia, 18 señales de kilometraje y 2026 piezas. Capturas de cámara B para revisar salida, curva del pueblo y bosque.
+- Pendiente: arquitectura modular variada y plaza real, vegetación más natural, roca de alta calidad, iluminación y modelos de público definitivos. Los referentes son metas artísticas, no capturas del juego. No se midieron FPS de conducción.

@@ -7,6 +7,7 @@ const GOLD := Color("#f3c238")
 const RED := Color("#c84439")
 const TEAL := Color("#3c8f86")
 var route: RallyRoute
+const SECTORS := ["PUEBLO ANDINO","RUTA DEL CAFÉ","ASCENSO DEL CÓNDOR","CUMBRE DE LA NIEBLA","DESCENSO DEL ABISMO","BOSQUE ESMERALDA"]
 var groups := {}
 var labels: Array[Dictionary] = []
 var rng := RandomNumberGenerator.new()
@@ -66,10 +67,21 @@ func _gate(d: float, finish: bool) -> void:
 		_box(foot+Vector3.UP*0.35,Vector3(1.0,0.7,1.2),GOLD,b)
 		for i in range(3):
 			_box(foot+Vector3.UP*(1.1+i*0.6),Vector3(0.69,0.14,0.89),TEAL,b)
+		# A wider graphic face, tricolor pennant and visible support structure.
+		_box(foot+Vector3.UP*2.8+b.z*0.46,Vector3(0.95,4.5,0.045),NAVY,b)
+		for k in range(4):
+			var stripe := foot+Vector3.UP*(1.7+k*0.35)+b.z*0.50
+			_box(stripe,Vector3(0.84,0.24,0.025),GOLD,b*Basis(Vector3.BACK,-0.44))
+		_flag(_ground(foot+b.x*side*0.85),b,RED)
 	var beam := Vector3(center.x,top,center.z)
 	_box(beam,Vector3(half*2.0+0.65,1.25,0.9),NAVY,b)
 	_box(beam+Vector3.UP*0.55,Vector3(half*2.0+0.7,0.12,1.0),GOLD,b)
-	_label(beam+b.z*0.48,"CIRCUIT RALLY  /  "+("META" if finish else "SALIDA"),b,half*2.0-0.6)
+	_logo(beam-b.x*(half-0.9)+b.z*0.48,b,0.30)
+	_label(beam+b.x*0.4+b.z*0.48+Vector3.UP*0.14,"CIRCUIT RALLY",b,half*0.98)
+	_label(beam+b.x*0.4+b.z*0.49-Vector3.UP*0.34,"VALLE ANDINO  /  "+("META" if finish else "SALIDA"),b,half*0.62,GOLD)
+	for i in range(4):
+		_box(beam+b.x*(i-1.5)*0.48-Vector3.UP*0.88,Vector3(0.38,0.38,0.40),NAVY,b)
+		_box(beam+b.x*(i-1.5)*0.48-Vector3.UP*0.88+b.z*0.22,Vector3(0.21,0.21,0.04),RED if not finish else GOLD,b)
 	for i in range(10):
 		var local := -float(f.width)*0.5+(i+0.5)*float(f.width)/10.0
 		var p := center+b.x*local
@@ -77,9 +89,19 @@ func _gate(d: float, finish: bool) -> void:
 		p.y += right.y/maxf(0.001,Vector2(right.x,right.z).length())*local+0.025
 		_box(p,Vector3(float(f.width)/10.0,0.025,0.48),WHITE if i%2==0 else NAVY,b)
 
+func _logo(p: Vector3,b: Basis,s: float) -> void:
+	for x in range(4):
+		for y in range(2):
+			if (x+y)%2==0:
+				_box(p+b.x*(x-1.5)*s+b.y*(y-0.5)*s,Vector3(s*0.95,s*0.95,0.025),GOLD,b)
+
 func _flag(p: Vector3,b: Basis,color: Color) -> void:
 	_box(p+Vector3.UP*1.6,Vector3(0.055,3.2,0.055),NAVY,b)
-	_box(p+Vector3.UP*2.65+b.x*0.43,Vector3(0.86,0.85,0.045),color,b)
+	_box(p+Vector3.UP*2.35+b.x*0.46,Vector3(0.92,1.65,0.045),NAVY,b)
+	_box(p+Vector3.UP*2.98+b.x*0.46+b.z*0.03,Vector3(0.92,0.37,0.025),GOLD,b)
+	_box(p+Vector3.UP*2.68+b.x*0.46+b.z*0.03,Vector3(0.92,0.23,0.025),Color("#23447b"),b)
+	_box(p+Vector3.UP*2.45+b.x*0.46+b.z*0.03,Vector3(0.92,0.23,0.025),RED,b)
+	_logo(p+Vector3.UP*1.86+b.x*0.46+b.z*0.03,b,0.16)
 
 func _tent(p: Vector3,b: Basis,color: Color) -> void:
 	_box(p+Vector3.UP*2.75,Vector3(4.1,0.20,4.1),color,b)
@@ -88,6 +110,9 @@ func _tent(p: Vector3,b: Basis,color: Color) -> void:
 		for z: float in [-1.9,1.9]:
 			_box(p+b.x*x+b.z*z+Vector3.UP*1.35,Vector3(0.09,2.7,0.09),WHITE,b)
 	_box(p+b.z*1.8+Vector3.UP*1.3,Vector3(3.7,2.4,0.07),color,b)
+	_box(p+b.z*2.05+Vector3.UP*2.65,Vector3(4.05,0.38,0.08),NAVY,b)
+	_label(p+b.z*2.11+Vector3.UP*2.65,"CIRCUIT RALLY",b,2.8)
+	_logo(p+b.z*2.11-b.x*1.65+Vector3.UP*2.65,b,0.10)
 
 func _van(p: Vector3,b: Basis,medical: bool) -> void:
 	_box(p+Vector3.UP*0.95,Vector3(1.95,1.5,4.6),WHITE if medical else TEAL,b)
@@ -142,6 +167,13 @@ func _spectator_zone(d: float,side: float) -> bool:
 		_box(post+Vector3.UP*0.55,Vector3(0.08,1.1,0.08),NAVY,b)
 		if k<2:
 			_box(post+b.z*1.25+Vector3.UP*0.92,Vector3(0.045,0.12,2.5),GOLD,b)
+	# Branded fabric panels facing the racing surface.
+	var face := Basis(b.z*side,Vector3.UP,-b.x*side).orthonormalized()
+	for i in range(2):
+		var panel := _ground(front+b.z*(i-0.5)*2.5)+Vector3.UP*0.65
+		_box(panel,Vector3(2.42,0.62,0.055),NAVY,face)
+		_logo(panel-face.x*0.88+face.z*0.04,face,0.11)
+		_label(panel+face.x*0.28+face.z*0.04,"CIRCUIT RALLY",face,1.60)
 	_flag(_ground(center+b.z*3.4),b,TEAL)
 	var stand := _edge(f,side,10.0)
 	if _safe(stand,4.0,d):
@@ -189,15 +221,40 @@ func _km(d: float) -> bool:
 	_label(p+Vector3.UP*1.48+b.z*0.06,"%02d KM" % int(round(d/1000.0)),b,0.72,GOLD)
 	return true
 
+func _sector_sign(d: float) -> bool:
+	var f := route.data.sample_at(d)
+	if int(f.flags)&(RallyRouteData.FLAG_BRIDGE|RallyRouteData.FLAG_TUNNEL):
+		return false
+	var b := _basis(f)
+	for side: float in [1.0,-1.0]:
+		var p := _edge(f,side,3.7)
+		if not _safe(p,1.7,d):
+			continue
+		var face := b*Basis(Vector3.UP,-side*0.23)
+		for x: float in [-1.15,1.15]:
+			_box(p+face.x*x+Vector3.UP*1.25,Vector3(0.12,2.50,0.14),NAVY,face)
+		var panel := p+Vector3.UP*1.95
+		_box(panel,Vector3(2.6,1.05,0.11),NAVY,face)
+		_box(panel+Vector3.UP*0.49,Vector3(2.6,0.08,0.13),GOLD,face)
+		_label(panel+Vector3.UP*0.23+face.z*0.07,"VALLE ANDINO",face,1.65,GOLD)
+		_label(panel-Vector3.UP*0.12+face.z*0.07,SECTORS[clampi(int(f.sector)-1,0,5)],face,2.45)
+		return true
+	return false
+
 func _build(parent: Node3D,index: int) -> Dictionary:
 	var seg: Dictionary = route.data.segments[index]
 	var start := float(seg.start)
 	var end := float(seg.end)
-	var counts := {"gates":0,"zones":0,"service":0,"markers":0,"parts":0}
-	for d: float in [12.0,route.stage_length()-12.0]:
+	var counts := {"gates":0,"zones":0,"service":0,"markers":0,"parts":0,"sector_signs":0}
+	for d: float in [22.0,route.stage_length()-12.0]:
 		if d>=start and d<end:
 			_gate(d,d>100.0)
 			counts.gates+=1
+	for sector: Dictionary in route.data.sectors:
+		var at := float(sector.start)+35.0
+		if at>=start and at<end:
+			if _sector_sign(at):
+				counts.sector_signs+=1
 	for pf: Dictionary in route.terrain.platforms:
 		var d := float(pf.distance)
 		if d>=start and d<end and str(pf.name) in ["parque_asistencia_salida","parque_cerrado_meta"]:

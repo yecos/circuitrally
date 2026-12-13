@@ -14,6 +14,7 @@ uniform vec4 rubber_color : source_color = vec4(0.022, 0.024, 0.027, 1.0);
 uniform vec4 repair_color : source_color = vec4(0.075, 0.078, 0.079, 1.0);
 uniform vec4 wet_reflection_tint : source_color = vec4(0.18, 0.27, 0.34, 1.0);
 uniform float wetness : hint_range(0.0, 1.0) = 0.0;
+uniform float rally_detail : hint_range(0.0, 1.0) = 0.0;
 
 varying vec3 world_pos;
 
@@ -47,6 +48,13 @@ void fragment() {
 	vec3 base = mix(asphalt_dark.rgb, asphalt_mid.rgb, 0.42 + macro * 0.42);
 	base = mix(base, asphalt_warm.rgb, smoothstep(0.72, 0.94, patches) * 0.13);
 	base *= 0.91 + aggregate * 0.08 + aggregate2 * 0.035;
+	vec2 metres = world_pos.xz;
+	float coarse = noise2(metres * 0.6);
+	float surface_grain = noise2(metres * 18.0);
+	float detail_fade = 1.0 - smoothstep(0.03,0.12,max(length(dFdx(metres)),length(dFdy(metres))));
+	base *= mix(1.0,0.88 + 0.24*coarse + (surface_grain-0.5)*0.36*detail_fade,rally_detail);
+	float repair_patch = smoothstep(0.70,0.85,noise2(metres*0.38+vec2(12.0,6.0)));
+	base = mix(base,base*0.72,rally_detail*repair_patch*0.55);
 
 	// Two driven wheel lanes plus a softer center racing groove.
 	float left_lane = exp(-pow((UV.x - 0.34) / 0.075, 2.0));
