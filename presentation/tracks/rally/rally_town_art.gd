@@ -9,6 +9,8 @@ const FLOWERS := [Color("#c93d62"),Color("#a16ac6"),Color("#d49d35"),Color("#568
 var route: RallyRoute
 var groups := {}
 var rng := RandomNumberGenerator.new()
+var placed: Array[Vector3] = []
+static var leaf_meshes := {}
 
 static func build(r: RallyRoute,parent: Node3D,index: int,asset_loader: Callable) -> Dictionary:
 	var builder := new()
@@ -38,15 +40,83 @@ func _clear(p: Vector3,radius: float) -> bool:
 			return false
 	return true
 
+func _reserved(p: Vector3,radius: float) -> bool:
+	for pf: Dictionary in route.terrain.platforms:
+		if str(pf.name) not in ["parque_asistencia_salida","iglesia","plaza_principal"]:
+			continue
+		var delta:=Vector2(p.x,p.z)-(pf.center as Vector2)
+		var axis: Vector2=pf.axis
+		if absf(delta.dot(axis))<float(pf.half_along)+radius and absf(delta.dot(Vector2(-axis.y,axis.x)))<float(pf.half_across)+radius:
+			return true
+	return false
+
+func _canopy(p: Vector3,b: Basis,loader: Callable,parent: Node3D,flowering: bool) -> bool:
+	if not _clear(p,0.85) or _reserved(p,2.2):
+		return false
+	for q in placed:
+		if Vector2(p.x-q.x,p.z-q.z).length()<8.5:
+			return false
+	var mesh: Mesh=loader.call("cloud_tree",1)
+	if mesh==null:
+		return false
+	var tree:=MeshInstance3D.new()
+	tree.mesh=mesh
+	tree.transform=Transform3D(Basis(Vector3.UP,rng.randf_range(0,TAU)).scaled(Vector3(1.18,1.05,1.18)),p)
+	parent.add_child(tree)
+	placed.append(p)
+	# Actual leaves, not solid spheres. Shared mesh with deterministic variation.
+	var leaves:=MeshInstance3D.new()
+	leaves.name="CrownFoliage"
+	leaves.mesh=_foliage(flowering)
+	leaves.transform=Transform3D(Basis(Vector3.UP,rng.randf_range(0,TAU)),p)
+	parent.add_child(leaves)
+	return true
+
+static func _foliage(flowering: bool) -> Mesh:
+	var key:=int(flowering)
+	if leaf_meshes.has(key):
+		return leaf_meshes[key]
+	var random:=RandomNumberGenerator.new()
+	random.seed=33791+key
+	var st:=SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for cluster in range(22):
+		var a:=random.randf_range(0,TAU)
+		var radius:=random.randf_range(0.5,3.9)
+		var center:=Vector3(cos(a)*radius,random.randf_range(7.6,10.7),sin(a)*radius)
+		for i in range(130):
+			var v:=Vector3(random.randf_range(-1.2,1.2),random.randf_range(-0.65,0.65),random.randf_range(-1.2,1.2))
+			if v.length()>1.25:
+				continue
+			var q:=center+v
+			var dir:=Vector3(random.randf_range(-1,1),random.randf_range(-0.4,0.4),random.randf_range(-1,1)).normalized()
+			var across:=dir.cross(Vector3.UP).normalized()*random.randf_range(0.09,0.17)
+			var along:=dir*random.randf_range(0.18,0.32)
+			var c:=Color("#294922").lerp(Color("#779b43"),random.randf())
+			if flowering and cluster%4==0:
+				c=Color("#99498f").lerp(Color("#d384bf"),random.randf())
+			for vert: Vector3 in [q-along,q-across,q+along,q-along,q+along,q+across]:
+				st.set_color(c)
+				st.add_vertex(vert)
+	st.generate_normals()
+	var mesh:=st.commit()
+	var mat:=StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo=true
+	mat.cull_mode=BaseMaterial3D.CULL_DISABLED
+	mat.roughness=0.86
+	mesh.surface_set_material(0,mat)
+	leaf_meshes[key]=mesh
+	return mesh
+
 func _flowerbed(p: Vector3,b: Basis,width: float) -> void:
 	_box(p+Vector3.UP*0.19,Vector3(width,0.38,0.9),STONE,b)
 	_box(p+Vector3.UP*0.39,Vector3(width-0.10,0.12,0.8),Color("#463c2a"),b)
-	for i in range(int(width*7.0)):
+	for i in range(int(width*13.0)):
 		var x:=rng.randf_range(-width*0.43,width*0.43)
 		var z:=rng.randf_range(-0.27,0.27)
 		var q:=p+b.x*x+b.z*z+Vector3.UP*0.56
-		_box(q,Vector3(0.37,0.38,0.38),GREEN,b,"sphere")
-		_box(q+Vector3.UP*0.20,Vector3(0.21,0.17,0.22),FLOWERS[rng.randi_range(0,3)],b,"sphere")
+		_box(q,Vector3(0.24,0.27,0.24),GREEN,b,"sphere")
+		_box(q+Vector3.UP*0.14,Vector3(0.12,0.11,0.13),FLOWERS[rng.randi_range(0,3)],b,"sphere")
 
 func _lamp(p: Vector3,b: Basis) -> void:
 	_box(p+Vector3.UP*0.12,Vector3(0.35,0.24,0.35),STONE,b,"cylinder")
@@ -105,7 +175,7 @@ func _platform(pf: Dictionary,asset_loader: Callable,parent: Node3D) -> bool:
 			_box(center-b.x*side*(6.6+i*0.65)+Vector3.UP*(0.18-i*0.04),Vector3(0.75,0.36-i*0.08,8.0),STONE,b)
 	else:
 		if _clear(p,3.0):
-			_fountain(p+Vector3.UP*0.13,b)
+			_fountain(p-b.x*float(pf.side)*5.0+Vector3.UP*0.13,b)
 	for z: float in [-16.0,-10.0,10.0,16.0]:
 		for x: float in [-7.0,7.0]:
 			var q:=p+b.x*x+b.z*z+Vector3.UP*0.13
@@ -121,6 +191,7 @@ func _build(parent: Node3D,index: int,asset_loader: Callable) -> Dictionary:
 	var start:=float(seg.start)
 	var end:=float(seg.end)
 	var count:=0
+	var trees:=0
 	var node:=Node3D.new()
 	node.name="TownArt"
 	parent.add_child(node)
@@ -137,16 +208,20 @@ func _build(parent: Node3D,index: int,asset_loader: Callable) -> Dictionary:
 					var slope:=absf(route.terrain_height(p+b.z*1.4)-route.terrain_height(p-b.z*1.4))
 					if slope<0.65:
 						_box(p-Vector3.UP*0.23,Vector3(1.9,0.86,2.98),STONE,b,"pavers")
-						_box(p-b.x*side*0.93-Vector3.UP*0.14,Vector3(0.16,0.95,2.98),PLASTER,b)
+						_box(p-b.x*side*0.93-Vector3.UP*0.14,Vector3(0.16,0.95,2.98),STONE,b,"pavers")
 						count+=1
 					if int(d)%21==0:
 						var q:=_ground(p+b.x*side*1.8)
 						if _clear(q,0.65):
 							_lamp(q,b)
-					if int(d)%24==0 and d>65.0 and not int(f.flags)&RallyRouteData.FLAG_SPECTATORS:
+					if int(d)%12==0 and d>35.0 and not int(f.flags)&RallyRouteData.FLAG_SPECTATORS:
 						var q:=_ground(p+b.x*side*1.55)
-						if _clear(q,1.4):
-							_flowerbed(q,b*Basis(Vector3.UP,PI/2),2.2)
+						if _clear(q,1.4) and not _reserved(q,1.4):
+							_flowerbed(q,b*Basis(Vector3.UP,PI/2),2.8)
+					if int(d)%36==0 and d>30.0 and not int(f.flags)&RallyRouteData.FLAG_SPECTATORS:
+						var q:=_ground(p+b.x*side*2.0)
+						if _canopy(q,b,asset_loader,node,int(d)%72==0):
+							trees+=1
 		d+=3.0
 	var precincts:=0
 	for pf: Dictionary in route.terrain.platforms:
@@ -179,7 +254,20 @@ func _build(parent: Node3D,index: int,asset_loader: Callable) -> Dictionary:
 		var mat:=StandardMaterial3D.new()
 		mat.albedo_color=Color("#"+parts[1])
 		mat.roughness=0.24 if parts[0]=="water" else 0.89
-		if parts[0]=="pavers":
+		if parts[0]=="water":
+			var water_shader:=Shader.new()
+			water_shader.code="""shader_type spatial;
+			void fragment(){
+				float r=length(UV-vec2(0.5));
+				float wave=sin(r*100.0-TIME*3.0)*0.5+0.5;
+				ALBEDO=mix(vec3(0.035,0.13,0.17),vec3(0.12,0.32,0.36),wave*0.45);
+				ROUGHNESS=0.20;
+				METALLIC=0.15;
+			}"""
+			var water_mat:=ShaderMaterial.new()
+			water_mat.shader=water_shader
+			mesh.material=water_mat
+		elif parts[0]=="pavers":
 			var shader:=Shader.new()
 			shader.code="""shader_type spatial;
 			uniform vec4 stone : source_color;
@@ -187,7 +275,8 @@ func _build(parent: Node3D,index: int,asset_loader: Callable) -> Dictionary:
 			void vertex(){wp=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;}
 			float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 			void fragment(){
-				vec2 g=wp.xz/vec2(0.32,0.22);
+				vec3 normal_world=abs((INV_VIEW_MATRIX*vec4(NORMAL,0.0)).xyz);
+				vec2 g=(normal_world.y>0.5?wp.xz:vec2(normal_world.x>normal_world.z?wp.z:wp.x,wp.y))/vec2(0.32,0.22);
 				g.x+=mod(floor(g.y),2.0)*0.5;
 				vec2 f=fract(g);
 				float edge=min(min(f.x,1.0-f.x),min(f.y,1.0-f.y));
@@ -213,5 +302,5 @@ func _build(parent: Node3D,index: int,asset_loader: Callable) -> Dictionary:
 		var mi:=MultiMeshInstance3D.new()
 		mi.multimesh=mm
 		node.add_child(mi)
-	print("VALLE_TOWN ",index," sidewalks=",count," precincts=",precincts)
-	return {"sidewalks":count,"precincts":precincts}
+	print("VALLE_TOWN ",index," sidewalks=",count," precincts=",precincts," trees=",trees)
+	return {"sidewalks":count,"precincts":precincts,"trees":trees}

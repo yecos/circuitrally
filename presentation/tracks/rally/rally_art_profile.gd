@@ -2,7 +2,7 @@ extends RefCounted
 ## Valle Andino: continuous, restrained cinematic art direction. Visual only.
 ## Six palettes are blended over 300 metres on either side of each boundary.
 const PROFILES := [
-	{"sky":"#447da7","horizon":"#e4d2b4","sun":"#ffe0ab","fog":"#cbd9d8","energy":1.8,"ambient":0.58,"density":0.00025,"saturation":1.10,"contrast":1.10},
+	{"sky":"#447da7","horizon":"#a5c4d7","sun":"#ffe0ab","fog":"#cbd9d8","energy":1.48,"ambient":0.58,"density":0.00025,"saturation":1.10,"contrast":1.10},
 	{"sky":"#387a9c","horizon":"#c8d8bf","sun":"#ffdfaa","fog":"#cad8cc","energy":1.85,"ambient":0.56,"density":0.00030,"saturation":1.12,"contrast":1.10},
 	{"sky":"#386d9b","horizon":"#c6d7e1","sun":"#ffddb0","fog":"#c0d3df","energy":1.70,"ambient":0.53,"density":0.00042,"saturation":1.03,"contrast":1.10},
 	{"sky":"#7398ac","horizon":"#d5e2dd","sun":"#e9e9cf","fog":"#c4d5d7","energy":1.18,"ambient":0.68,"density":0.0011,"saturation":0.91,"contrast":1.04},
@@ -11,6 +11,7 @@ const PROFILES := [
 ]
 var env: Environment
 var sky: ProceduralSkyMaterial
+var cloud_sky: ShaderMaterial
 var sun: DirectionalLight3D
 var fill: DirectionalLight3D
 var last_profile := {}
@@ -18,13 +19,41 @@ var last_profile := {}
 func attach(rig: Node3D) -> void:
 	env = (rig.get_node("PremiumEnvironment") as WorldEnvironment).environment
 	sky = env.sky.sky_material as ProceduralSkyMaterial
+	cloud_sky = ShaderMaterial.new()
+	var shader := Shader.new()
+	shader.code = """
+shader_type sky;
+uniform vec4 zenith : source_color = vec4(0.18,0.42,0.68,1.0);
+uniform vec4 horizon : source_color = vec4(0.65,0.77,0.85,1.0);
+uniform float cloud_cover = 0.47;
+float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float n(vec2 p){vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+float fbm(vec2 p){return 0.52*n(p)+0.26*n(p*2.03)+0.13*n(p*4.07)+0.065*n(p*8.13);}
+void sky(){
+	vec3 v=EYEDIR;
+	float h=max(v.y,0.0);
+	vec3 base=mix(horizon.rgb,zenith.rgb,smoothstep(0.0,0.64,h));
+	vec2 p=v.xz/(h+0.18)*2.1+vec2(4.0,2.0);
+	float q=fbm(p+vec2(fbm(p*0.65),fbm(p*0.65+5.0))*1.9);
+	float a=smoothstep(cloud_cover,cloud_cover+0.16,q)*smoothstep(0.012,0.10,h);
+	float light=clamp(0.62+2.0*(q-fbm(p+vec2(0.12,-0.09))),0.55,1.0);
+	vec3 cloud=mix(vec3(0.50,0.57,0.65),vec3(1.0,0.97,0.90),light);
+	base=mix(base,cloud,a*0.96);
+	COLOR=base;
+}
+"""
+	cloud_sky.shader=shader
+	env.sky.sky_material=cloud_sky
+	env.sky.process_mode=Sky.PROCESS_MODE_INCREMENTAL
 	sun = rig.get_node("Sun") as DirectionalLight3D
 	fill = rig.get_node("SkyFill") as DirectionalLight3D
 	# Warm side light, consistent across the stage; avoid sector-to-sector shadow jumps.
 	sun.rotation_degrees = Vector3(-36.0,-54.0,0.0)
 	sun.directional_shadow_max_distance = 180.0
 	sun.shadow_blur = 1.15
-	env.tonemap_exposure = 1.05
+	env.tonemap_exposure = 0.94
+	env.ssao_intensity = 1.65
+	env.ssao_radius = 1.15
 	env.glow_intensity = 0.22
 	env.glow_bloom = 0.025
 	# Distant atmospheric depth without a dense blanket around the car.
@@ -56,9 +85,9 @@ func apply(data: RallyRouteData,d: float,weight: float=1.0) -> void:
 	if p==last_profile:
 		return
 	last_profile=p
-	sky.sky_top_color=sky.sky_top_color.lerp(p.sky,weight)
-	sky.sky_horizon_color=sky.sky_horizon_color.lerp(p.horizon,weight)
-	sky.ground_horizon_color=sky.ground_horizon_color.lerp(p.fog,weight)
+	cloud_sky.set_shader_parameter("zenith",p.sky)
+	cloud_sky.set_shader_parameter("horizon",p.horizon)
+	cloud_sky.set_shader_parameter("cloud_cover",lerpf(0.49,0.36,clampf((float(p.density)-0.00025)/0.00085,0.0,1.0)))
 	sun.light_color=sun.light_color.lerp(p.sun,weight)
 	sun.light_energy=lerpf(sun.light_energy,p.energy,weight)
 	env.ambient_light_energy=lerpf(env.ambient_light_energy,p.ambient,weight)

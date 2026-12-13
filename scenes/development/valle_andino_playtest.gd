@@ -299,9 +299,9 @@ func decorate(parent: Node3D,idx: int) -> void:
 				continue
 			match sector:
 				1:
-					if int(d/8.0)%5!=0:
+					if int(d/8.0)%5!=0 or (idx<3 and int(f.flags)&RallyRouteData.FLAG_URBAN):
 						var building := "town_shop_ochre" if rng.randf()<0.25 else "town_house_teal"
-						place(groups,f,side,building,6.7,1,1.0,true)
+						place(groups,f,side,building,6.7,1,rng.randf_range(0.91,1.09),true)
 						if idx<3:
 							place(groups,f,side,building,15.5,1,1.0,true)
 					place(groups,f,side,"broad_tree",18.0+rng.randf_range(0.0,8.0),2,0.9,false)

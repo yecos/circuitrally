@@ -132,17 +132,47 @@ func _van(p: Vector3,b: Basis,medical: bool) -> void:
 		_box(p+Vector3.UP*2.51+b.z*0.65,Vector3(0.65,0.05,0.22),TEAL,b)
 		_box(p+Vector3.UP*2.51+b.z*0.65,Vector3(0.22,0.05,0.65),TEAL,b)
 
+func _limb(a: Vector3,b: Vector3,radius: float,c: Color) -> void:
+	var delta:=b-a
+	var y:=delta.normalized()
+	var x:=y.cross(Vector3.FORWARD).normalized()
+	if x.length()<0.1:
+		x=y.cross(Vector3.RIGHT).normalized()
+	var z:=x.cross(y).normalized()
+	_box((a+b)*0.5,Vector3(radius,delta.length(),radius),c,Basis(x,y,z),"cylinder")
+
 func _person(p: Vector3,b: Basis) -> void:
 	var palette := [TEAL,RED,GOLD,WHITE,NAVY,Color("#687c99")]
 	var shirt: Color = palette[rng.randi_range(0,palette.size()-1)]
-	var h := rng.randf_range(0.85,1.12)
-	_box(p+Vector3.UP*(1.15*h),Vector3(0.43,0.62,0.27)*h,shirt,b)
-	_box(p+Vector3.UP*(1.63*h),Vector3(0.25,0.28,0.25)*h,Color("#b78c6c"),b,"sphere")
-	for x: float in [-0.30,0.30]:
-		_box(p+b.x*x+Vector3.UP*(1.05*h),Vector3(0.13,0.49,0.14)*h,shirt,b*Basis(Vector3.FORWARD,-x*0.65),"cylinder")
-		_box(p+b.x*x+Vector3.UP*(0.78*h),Vector3(0.13,0.14,0.13)*h,Color("#b78c6c"),b,"sphere")
-	for x: float in [-0.12,0.12]:
-		_box(p+b.x*x+Vector3.UP*(0.40*h),Vector3(0.18,0.8,0.20)*h,NAVY,b)
+	var skin: Color = [Color("#e0b18b"),Color("#a76e47"),Color("#77503b"),Color("#c48f68")][rng.randi_range(0,3)]
+	var pants: Color = [NAVY,Color("#4d5b6b"),Color("#736755")][rng.randi_range(0,2)]
+	var h := rng.randf_range(0.86,1.12)
+	var pose:=rng.randi_range(0,3)
+	_box(p+Vector3.UP*(1.17*h),Vector3(0.44,0.55,0.28)*h,shirt,b,"sphere")
+	_box(p+Vector3.UP*(0.88*h),Vector3(0.33,0.24,0.25)*h,pants,b,"sphere")
+	_box(p+Vector3.UP*(1.46*h),Vector3(0.12,0.20,0.12)*h,skin,b,"cylinder")
+	_box(p+Vector3.UP*(1.61*h),Vector3(0.23,0.28,0.24)*h,skin,b,"sphere")
+	_box(p+Vector3.UP*(1.71*h),Vector3(0.24,0.12,0.25)*h,NAVY,b,"sphere")
+	if pose%2==0:
+		_box(p+Vector3.UP*(1.72*h)-b.z*0.10,Vector3(0.23,0.045,0.20)*h,NAVY,b)
+	for side: float in [-1.0,1.0]:
+		var shoulder:=p+b.x*side*0.21*h+Vector3.UP*1.36*h
+		var elbow:=p+b.x*side*0.31*h+Vector3.UP*1.10*h
+		var hand:=p+b.x*side*0.32*h+Vector3.UP*0.89*h
+		if pose==1 or (pose==2 and side==1.0):
+			elbow=shoulder+b.x*side*0.22*h+Vector3.UP*0.16*h
+			hand=elbow+Vector3.UP*0.26*h
+		elif pose==3:
+			hand=elbow-b.z*0.23*h+Vector3.UP*0.13*h
+		_limb(shoulder,elbow,0.14*h,shirt)
+		_limb(elbow,hand,0.10*h,skin)
+		_box(hand,Vector3.ONE*0.11*h,skin,b,"sphere")
+		var hip:=p+b.x*side*0.10*h+Vector3.UP*0.87*h
+		var knee:=p+b.x*side*0.12*h+Vector3.UP*0.47*h
+		var foot:=p+b.x*side*0.14*h+Vector3.UP*0.10*h
+		_limb(hip,knee,0.18*h,pants)
+		_limb(knee,foot,0.14*h,pants)
+		_box(foot-b.z*0.05*h,Vector3(0.16,0.13,0.28)*h,NAVY,b)
 
 func _spectator_zone(d: float,side: float) -> bool:
 	var f := route.data.sample_at(d)
@@ -159,8 +189,10 @@ func _spectator_zone(d: float,side: float) -> bool:
 	for j in range(7):
 		var p := _ground(center+b.z*(j-3)*0.75)
 		if _safe(p,0.35,d):
-			_person(p,b)
-			_person(_ground(p+b.x*side*0.85),b)
+			_person(p,b*Basis(Vector3.UP,side*PI/2+rng.randf_range(-0.25,0.25)))
+			var back:=_ground(p+b.x*side*0.85)
+			if _safe(back,0.35,d):
+				_person(back,b*Basis(Vector3.UP,side*PI/2+rng.randf_range(-0.25,0.25)))
 	var front := _edge(f,side,2.7)
 	for k in range(3):
 		var post := _ground(front+b.z*(k-1)*2.5)

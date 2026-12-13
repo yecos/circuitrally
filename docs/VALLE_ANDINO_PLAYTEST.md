@@ -90,3 +90,10 @@ Comprueba carga de los seis sectores y último segmento, cambio A/B y movimiento
 - Andenes modulares en la zona urbana inicial hasta km 1,2, siguiendo el terreno, con bordillos y material procedural de pavimento. Se excluye la base del pórtico y se reserva espacio para las dos plazas en la dispersión de modelos. Se desactiva el pasto procedural en calles urbanas.
 - Prueba `godot --headless --path . --script tests/presentation/rally_town_art_smoke.gd`: 688 módulos de andén, dos conjuntos y nodo de iglesia. Capturas reales en km 0,005, 0,265 y 0,420 con catálogo completo.
 - Pendiente: uniones de andenes, muros de apoyo y altura visual en taludes, completar continuidad de fachadas y jardines, mejorar composición de plaza y fuente (agua estática), modelos de público y alumbrado de mayor calidad, pruebas de FPS y conducción. Todo el mobiliario nuevo es visual; sin nuevas colisiones. No se alteró el trazado ni controlador. No hay integración con rivales en esta rama.
+
+## V7 — dirección visual urbana
+- Cielo procedural de nubes con seis paletas, reflejos actualizados incrementalmente, ajuste de exposición y oclusión ambiental.
+- 35 árboles urbanos adicionales, follaje de hojas trianguladas agrupadas y variación floral. Más continuidad y escala variable de fachadas; jardines más densos y bordillos con material de piedra también en caras verticales.
+- Fuente con shader de ondas animadas; figuras de público procedurales con poses, ropa y tonos variados. Son figuras estilizadas provisionales, no personajes finales.
+- Validación de seis perfiles y 688 módulos de andén, dos conjuntos urbanos; tres capturas reales en salida, iglesia y plaza. No se modificó la ruta ni las físicas.
+- Pendiente: integración de fachadas y vegetación con el terreno, altura de bordillos, cielo y montañas con mayor detalle, modelos finales de público, evaluación de FPS y fusión con rivales.
