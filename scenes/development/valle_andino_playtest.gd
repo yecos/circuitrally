@@ -32,15 +32,41 @@ var race_state: RaceState
 var stage_time := 0.0
 var sector_start_time := 0.0
 
+## Se emite cuando termina la carga y empieza la carrera.
+signal loaded
+## Verdadero mientras se muestra la pantalla de carga: la carrera aún no corre.
+var loading := true
+## Modelos GT precargados: los rivales cambian de nivel de detalle en carrera y cargar
+## un GLB de 7-11 MB en ese momento congelaba el juego unos 400 ms.
+var _preloaded_models: Array[PackedScene] = []
+var _loading_layer: CanvasLayer
+var _loading_label: Label
+var _loading_bar: ProgressBar
+## Fotogramas que se dibujan detrás de la pantalla de carga para compilar los materiales.
+const WARMUP_FRAMES := 30
+
 func _ready() -> void:
 	InputActions.register_defaults()
 	smoke = OS.get_cmdline_user_args().has("smoke")
+	_build_loading_screen()
+	call_deferred("_load_stage")
+
+## Construye la escena por pasos con la pantalla de carga delante, precarga los coches GT
+## y calienta los gráficos antes de empezar, para que la carrera no dé tirones.
+func _load_stage() -> void:
+	await _loading_step("Preparando la ruta", 0.04)
 	add_child(LightingRig3D.new())
 	route = RallyRoute.new()
 	add_child(route)
 	world = RallyWorld3D.attach(route)
+	await _loading_step("Generando el terreno", 0.10)
 	world.build_base()
 	_load_art_catalogs()
+	var models := _gt_model_paths()
+	for i in range(models.size()):
+		await _loading_step("Cargando coches GT (%d de %d)" % [i + 1, models.size()], 0.30 + 0.35 * float(i) / float(models.size()))
+		_preloaded_models.append(load(models[i]) as PackedScene)
+	await _loading_step("Construyendo el tramo de salida", 0.68)
 	player = ArcadeCarController3D.new()
 	player.track = route
 	add_child(player)
@@ -74,11 +100,97 @@ func _ready() -> void:
 	_spawn(5.0)
 	_spawn_rivals()
 	_build_hud()
-	print("VALLE_PLAYTEST_READY length=", route.stage_length(), " segments=", world.segment_count())
+	_set_cars_running(false)
+	# Sin pantalla (CI) no hay nada que compilar: se salta el calentamiento.
+	if DisplayServer.get_name() != "headless":
+		await _loading_step("Preparando gráficos", 0.80)
+		await _warm_up_graphics()
+	await _loading_step("Listo", 1.0)
+	_set_cars_running(true)
+	stage_time = 0.0
+	sector_start_time = 0.0
+	loading = false
+	_loading_layer.queue_free()
+	print("VALLE_PLAYTEST_READY length=", route.stage_length(), " segments=", world.segment_count(), " gt_models=", _preloaded_models.size())
 	# Marca que tools/ci/check_build.sh espera de la escena principal.
 	print("HGE_GODOT_RUNTIME_READY")
+	loaded.emit()
 	if smoke:
 		call_deferred("_smoke")
+
+func _build_loading_screen() -> void:
+	_loading_layer = CanvasLayer.new()
+	_loading_layer.layer = 100
+	add_child(_loading_layer)
+	var background := ColorRect.new()
+	background.color = Color("#0d1117")
+	background.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_loading_layer.add_child(background)
+	var box := VBoxContainer.new()
+	box.set_anchors_preset(Control.PRESET_CENTER)
+	box.custom_minimum_size = Vector2(520.0, 0.0)
+	box.offset_left = -260.0
+	box.offset_right = 260.0
+	box.offset_top = -50.0
+	box.offset_bottom = 50.0
+	box.add_theme_constant_override("separation", 14)
+	_loading_layer.add_child(box)
+	var title := Label.new()
+	title.text = "VALLE ANDINO"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 34)
+	box.add_child(title)
+	_loading_bar = ProgressBar.new()
+	_loading_bar.min_value = 0.0
+	_loading_bar.max_value = 1.0
+	_loading_bar.show_percentage = false
+	_loading_bar.custom_minimum_size = Vector2(520.0, 10.0)
+	box.add_child(_loading_bar)
+	_loading_label = Label.new()
+	_loading_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_loading_label.add_theme_color_override("font_color", Color(1, 1, 1, 0.72))
+	box.add_child(_loading_label)
+
+## Muestra el paso y deja que se dibuje antes de hacer el trabajo pesado.
+func _loading_step(text: String, progress: float) -> void:
+	_loading_label.text = text + "…"
+	_loading_bar.value = progress
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+func _gt_model_paths() -> Array[String]:
+	var paths: Array[String] = []
+	for variant in range(1, 5):
+		for lod in range(3):
+			var path := "res://assets/vehicles/gt_r%d/gt_r%d_lod%d.glb" % [variant, variant, lod]
+			if ResourceLoader.exists(path):
+				paths.append(path)
+	return paths
+
+## Congela al jugador y a los rivales (con sus presentadores) mientras se carga.
+func _set_cars_running(running: bool) -> void:
+	var mode := Node.PROCESS_MODE_INHERIT if running else Node.PROCESS_MODE_DISABLED
+	player.process_mode = mode
+	for ai in rivals:
+		ai.process_mode = mode
+
+## Dibuja la salida y cada modelo GT delante de la cámara, tapados por la pantalla de
+## carga, para que Godot compile sus materiales antes de la carrera.
+func _warm_up_graphics() -> void:
+	var holder := Node3D.new()
+	holder.name = "GraphicsWarmUp"
+	add_child(holder)
+	var forward := -camera.global_transform.basis.z.normalized()
+	var right := camera.global_transform.basis.x.normalized()
+	for i in range(_preloaded_models.size()):
+		var model := _preloaded_models[i].instantiate() as Node3D
+		holder.add_child(model)
+		model.scale = Vector3.ONE * 0.7
+		model.global_position = camera.global_position + forward * (9.0 + 3.0 * floorf(float(i) / 4.0)) + right * (float(i % 4) - 1.5) * 2.6
+	for _i in range(WARMUP_FRAMES):
+		await get_tree().process_frame
+	holder.queue_free()
+	await get_tree().process_frame
 
 ## HUD de carrera (presentation/ui/race_hud.gd) en modo tramo.
 func _build_hud() -> void:
@@ -263,7 +375,7 @@ func _decorate(node: Node3D, index: int) -> void:
 	node.add_child(instance)
 
 func _process(delta: float) -> void:
-	if not is_instance_valid(player):
+	if loading or not is_instance_valid(player):
 		return
 	check_time += delta
 	if race_state:
@@ -283,7 +395,7 @@ func _process(delta: float) -> void:
 		label.text = "%s  ·  Cámara %s  ·  %s  ·  Arte: %s  ·  C/P/F1–F6/R/N  ·  ESC salir" % [sector.name,"B referentes" if centered else "A anterior","AUTO" if player.autopilot_enabled else "MANUAL","24 modelos originales" if full_art else "paquete no instalado"]
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if not event is InputEventKey or not event.pressed or event.echo:
+	if loading or not event is InputEventKey or not event.pressed or event.echo:
 		return
 	match event.physical_keycode:
 		KEY_C:

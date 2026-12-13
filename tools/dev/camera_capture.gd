@@ -26,6 +26,9 @@ func _init() -> void:
 	current_scene = scene
 	for i in range(10):
 		await process_frame
+	# La escena muestra una pantalla de carga: espera a que termine.
+	if scene.get("loading"):
+		await scene.loaded
 	var camera: RaceCamera3D = scene.camera
 	var defaults := {}
 	for key in PRESETS.anterior.keys():
