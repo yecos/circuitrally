@@ -82,5 +82,18 @@ Señales `track_rebuilt()` cuando cambia la geometría y `surface_wetness_change
 
 Llamadas propias, por distancia en metros desde la salida: `stage_length()`, `distance_at(posición, pista = -1)`, `frame_at_distance()`, `transform_at_distance()`, `spawn_transform(distancia, elevación)`, `terrain_height(posición)`. El terreno está en `RallyRoute.terrain` (`RallyTerrain`): `height_at(x, z)`, `sample(x, z)` con las zonas de muro, `water_level_at(x, z)`, `rivers`, `platforms` y `reservations()`. Los datos completos (ancho, peralte, pendiente, superficie, sector, marcas, curvas, eventos y segmentos) están en `RallyRoute.data` (`RallyRouteData`). Detalle en [VALLE_ANDINO_RALLY.md](VALLE_ANDINO_RALLY.md).
 
+### Capas de streaming
+
+`SegmentStreamLayer` (`core/contracts/segment_stream_layer.gd`) es lo que `RallyStreamer` carga y libera por segmentos. Cada departamento implementa la suya sin conocer la del otro: las mallas, `RallyVisualLayer` (presentación); las colisiones, la de RALLY-04B (#43, jugabilidad).
+
+| Método | Hilo | Qué hace |
+| --- | --- | --- |
+| `prepare_threads()` | Principal, una vez | Crea lo que comparten los hilos (materiales, índices) |
+| `prepare_segment(i) -> Variant` | WorkerThreadPool | Calcula mallas o formas. No toca el árbol de escena; solo lee datos compartidos |
+| `commit_segment(i, preparado)` | Principal | Crea y añade los nodos. Pocos milisegundos: se monta un segmento por fotograma |
+| `release_segment(i)` | Principal | Retira los nodos con `queue_free()` |
+
+`follows_rivals = true` mantiene la capa también en el segmento de cada rival y el siguiente, aunque el jugador esté lejos. Es lo que necesitan las colisiones; las mallas solo siguen al jugador.
+
 ## Repetición
 `ReplayManager3D` emite `replay_started`, `replay_pose_requested(pose: Transform3D)` y `replay_finished`. El coche responde con `begin_replay()`, `set_replay_pose()` y `end_replay()`.

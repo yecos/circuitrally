@@ -40,6 +40,11 @@ var lights: Array[Vector3] = []
 
 ## Nodo con las mallas del tramo: Road, Lines, Verge, Structures y luces de túnel.
 static func build(rally_route: RallyRoute, start: float, end: float) -> Node3D:
+	return make_node(prepare(rally_route, start, end))
+
+## Calcula las mallas sin tocar el árbol de escena: se puede llamar desde un hilo
+## (los materiales deben existir ya: RallyMaterials3D.warm_up()).
+static func prepare(rally_route: RallyRoute, start: float, end: float) -> Dictionary:
 	var builder := RallyRoadBuilder3D.new()
 	builder.route = rally_route
 	builder.data = rally_route.data
@@ -53,7 +58,7 @@ static func build(rally_route: RallyRoute, start: float, end: float) -> Node3D:
 	builder._build_verge()
 	builder._build_bridges()
 	builder._build_tunnels()
-	return builder._to_node()
+	return builder._prepared()
 
 ## Índices de muestra que cubren [start, end], ambos incluidos (las muestras de los
 ## extremos son compartidas con los tramos vecinos: sin costuras).
@@ -343,27 +348,38 @@ func _portal(f: Dictionary, outward: float, material: Material) -> void:
 			_tunnel_point(f, profile[j]), _tunnel_point(f, outer[j]),
 			_tunnel_point(f, outer[j + 1]), _tunnel_point(f, profile[j + 1]), facing)
 
-func _to_node() -> Node3D:
-	var node := Node3D.new()
-	node.position = batch.offset
+func _prepared() -> Dictionary:
+	var meshes: Array = []
 	for pair: Array in [["Road", batch], ["Lines", lines], ["Verge", verge], ["Structures", structures]]:
 		var b: RallyMeshBatch3D = pair[1]
-		if b.is_empty():
-			continue
+		if not b.is_empty():
+			meshes.append([pair[0], b.commit()])
+	var local_lights := PackedVector3Array()
+	for l in lights:
+		local_lights.append(l - batch.offset)
+	return {"anchor": batch.offset, "meshes": meshes, "lights": local_lights,
+		"triangles": batch.triangles + lines.triangles + verge.triangles + structures.triangles}
+
+## Monta los nodos de unas mallas preparadas (hilo principal).
+static func make_node(prepared: Dictionary) -> Node3D:
+	var node := Node3D.new()
+	node.position = prepared.anchor
+	for pair: Array in prepared.meshes:
 		var mi := MeshInstance3D.new()
 		mi.name = pair[0]
-		mi.mesh = b.commit()
+		mi.mesh = pair[1]
 		if pair[0] == "Lines":
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.add_child(mi)
+	var lights: PackedVector3Array = prepared.lights
 	for i in range(lights.size()):
 		var light := OmniLight3D.new()
 		light.name = "TunnelLight%d" % i
-		light.position = lights[i] - batch.offset
+		light.position = lights[i]
 		light.light_color = Color("#ffd9a0")
 		light.light_energy = 1.6
 		light.omni_range = 16.0
 		light.shadow_enabled = false
 		node.add_child(light)
-	node.set_meta("triangles", batch.triangles + lines.triangles + verge.triangles + structures.triangles)
+	node.set_meta("triangles", prepared.triangles)
 	return node
