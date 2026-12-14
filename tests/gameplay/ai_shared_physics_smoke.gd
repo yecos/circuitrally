@@ -44,7 +44,7 @@ func _init() -> void:
 
 	for ai in racers:
 		assert(ai is ArcadeCarController3D, "AI must inherit the player's physics controller")
-		assert(absf(ai.vehicle_mass - 1380.0) < 0.01)
+		assert(absf(ai.vehicle_mass - 1160.0) < 0.01)
 		assert(absf(ai.final_drive - 4.10) < 0.001)
 		assert(ai.gear_ratios.size() == 5)
 		seen_gears.append({})

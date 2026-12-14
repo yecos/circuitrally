@@ -16,6 +16,11 @@ var effects: VehicleEffects3D
 
 var _visual: Node3D
 var _visual_detail_rig: Node3D
+## Muelle de la carrocería (1/s² y 1/s): rebote corto y visible al frenar, acelerar y girar.
+const SUSPENSION_STIFFNESS := 55.0
+const SUSPENSION_DAMPING := 7.0
+var _roll_velocity: float = 0.0
+var _pitch_velocity: float = 0.0
 var _wheel_nodes: Array[Node3D] = []
 var _wheel_rest_y: Array[float] = []
 var _gt_lod := 0
@@ -239,14 +244,18 @@ func _update_visuals(delta: float) -> void:
 		return
 
 	var bank_roll := deg_to_rad(track.get_bank_degrees_at_world(global_position)) if track != null else 0.0
-	var body_roll := clampf(-state.lateral_accel_g * 0.045, -0.10, 0.10)
+	# Suspensión estilo GTA V: la carrocería se inclina y cabecea bastante y rebota un poco al
+	# asentarse (muelle amortiguado en lugar de un suavizado).
+	var body_roll := clampf(-state.lateral_accel_g * 0.075, -0.13, 0.13)
 	var shift_pitch := -state.shift_kick * 0.035
-	var accel_pitch := clampf(-state.longitudinal_accel_g * 0.025, -0.055, 0.055)
+	var accel_pitch := clampf(-state.longitudinal_accel_g * 0.05, -0.09, 0.09)
 	var target_roll := bank_roll + body_roll
 	var target_pitch := accel_pitch + shift_pitch
 
-	_visual.rotation.z = lerpf(_visual.rotation.z, target_roll, 1.0 - exp(-8.0 * delta))
-	_visual.rotation.x = lerpf(_visual.rotation.x, target_pitch, 1.0 - exp(-9.5 * delta))
+	_roll_velocity += ((target_roll - _visual.rotation.z) * SUSPENSION_STIFFNESS - _roll_velocity * SUSPENSION_DAMPING) * delta
+	_pitch_velocity += ((target_pitch - _visual.rotation.x) * SUSPENSION_STIFFNESS - _pitch_velocity * SUSPENSION_DAMPING) * delta
+	_visual.rotation.z += _roll_velocity * delta
+	_visual.rotation.x += _pitch_velocity * delta
 	if _visual_detail_rig:
 		_visual_detail_rig.rotation.z = _visual.rotation.z
 		_visual_detail_rig.rotation.x = _visual.rotation.x

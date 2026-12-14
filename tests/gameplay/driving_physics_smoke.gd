@@ -69,7 +69,7 @@ func _init() -> void:
 			break
 	assert(forward_again, "Throttle did not recover from R to a forward gear")
 
-	# Controlled drift test: enter a medium/high-speed corner on throttle after a handbrake tap.
+	# Controlled drift test: enter a medium/high-speed corner on throttle.
 	car.reset_dynamics()
 	car.current_gear = 3
 	car.pending_gear = 3
@@ -84,10 +84,7 @@ func _init() -> void:
 	var max_yaw_deg := 0.0
 	var settled_drift := 0.0
 
-	# El coche agarra en curva normal: el derrape empieza con un toque de freno de mano (0,3 s),
-	# como en el juego (modo agarre / modo derrape).
 	for i in range(int(3.0 / dt)):
-		car.handbrake_input = 1.0 if i < int(0.3 / dt) else 0.0
 		car._update_transmission(dt, false)
 		car._step_vehicle_dynamics(dt, false)
 		max_drift = maxf(max_drift, car.drift_intensity)

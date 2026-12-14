@@ -6,13 +6,13 @@ extends CharacterBody3D
 # ---------------------------------------------------------------------------
 
 @export var input_enabled: bool = true
-@export var top_speed: float = 44.0
+@export var top_speed: float = 48.0
 @export var reverse_speed: float = 11.0
-@export var acceleration: float = 15.0
-@export var brake_force: float = 58.0
+@export var acceleration: float = 25.0
+@export var brake_force: float = 55.0
 @export var rolling_drag: float = 8.0
 @export var lateral_grip: float = 14.0
-@export var steering_rate: float = 1.8
+@export var steering_rate: float = 2.35
 @export var offroad_drag: float = 30.0
 @export var turbo_force: float = 16.0
 ## Altura del origen del coche sobre el asfalto. El origen es la base del coche: la caja de
@@ -27,32 +27,23 @@ extends CharacterBody3D
 # ---------------------------------------------------------------------------
 
 @export_group("Vehicle Dynamics")
-@export var vehicle_mass: float = 1380.0
-@export var yaw_inertia: float = 2500.0
+@export var vehicle_mass: float = 1160.0
+@export var yaw_inertia: float = 2050.0
 @export var wheelbase: float = 2.62
 @export var cg_to_front: float = 1.18
 @export var cg_height: float = 0.48
-@export var tire_mu: float = 1.6
+@export var tire_mu: float = 1.4
 @export var front_cornering_stiffness: float = 82000.0
 @export var rear_cornering_stiffness: float = 90000.0
-@export var max_steer_low_speed_deg: float = 29.0
+@export var max_steer_low_speed_deg: float = 34.0
 @export var max_steer_high_speed_deg: float = 5.0
 ## Rapidez con la que el giro máximo baja de max_steer_low_speed_deg a max_steer_high_speed_deg
 ## al ganar velocidad: más bajo = menos giro ya a velocidad media (teclado: A/D giran a fondo).
-@export var steer_speed_curve: float = 0.55
-## Velocidad (m/s) en la que el giro llega a max_steer_high_speed_deg. Separada de top_speed para
-## que bajar la velocidad punta no cambie cuánto gira el coche a cada velocidad.
-@export var steering_speed_reference: float = 48.0
+@export var steer_speed_curve: float = 0.42
 @export var aero_drag_coefficient_area: float = 0.72
-## Carga aerodinámica (Cl·A, m²): empuja el coche contra el suelo y da más agarre cuanto más
-## rápido va, sin añadir resistencia. 0 = sin carga.
-@export var downforce_area: float = 5.5
-## Agarre del eje delantero respecto al trasero (1 = igual). Más alto = el morro entra mejor en
-## la curva en lugar de empujar de frente.
-@export var front_grip_bias: float = 0.95
 @export var rolling_resistance_coefficient: float = 0.016
 @export var stability_assist: float = 0.24
-@export var max_controlled_slip_deg: float = 32.0
+@export var max_controlled_slip_deg: float = 22.0
 @export var spin_recovery_strength: float = 15.0
 ## 0 = tope de derrape fijo. Más alto = el límite de ángulo empieza a actuar antes y de forma progresiva.
 @export_range(0.0, 0.8) var slip_limit_softness: float = 0.35
@@ -60,27 +51,27 @@ extends CharacterBody3D
 @export var yaw_cap_smoothing: float = 14.0
 ## Asistencia de derrape (1/s). 0 = desactivada. Con gas y ya derrapando, acerca el ángulo
 ## al que pide el volante: hacia la curva = drift_max_slip_deg, contravolante = drift_min_slip_deg.
-@export var drift_assist_strength: float = 5.0
+@export var drift_assist_strength: float = 0.0
 @export var drift_min_slip_deg: float = 10.0
 @export var drift_max_slip_deg: float = 28.0
 ## Ángulo a partir del cual se considera que el coche ya está derrapando.
-@export var drift_entry_slip_deg: float = 5.0
+@export var drift_entry_slip_deg: float = 7.0
 @export var drift_min_speed_mps: float = 9.0
 ## Dos modos: en agarre (normal) la ayuda de estabilidad es grip_stability_assist y no hay
 ## asistencia de derrape; el modo derrape empieza con el freno de mano o si el coche se cruza
 ## más de drift_mode_entry_slip_deg, usa stability_assist y termina al enderezarse.
-@export var grip_stability_assist: float = 0.45
+@export var grip_stability_assist: float = 0.7
 ## Control de tracción en modo agarre: parte del agarre trasero que puede usar el motor
 ## (0.72 = sin control, como en modo derrape). Más bajo = acelerar en curva no suelta la trasera.
-@export var grip_traction_limit: float = 0.45
-@export var drift_mode_entry_slip_deg: float = 25.0
+@export var grip_traction_limit: float = 0.30
+@export var drift_mode_entry_slip_deg: float = 32.0
 ## Derrape de gas: grados que suma el acelerador a fondo al ángulo objetivo (y resta al levantar).
 @export var drift_throttle_angle_deg: float = 10.0
 ## Parte de la velocidad que pierde un derrape asistido y que se conserva (0 = ninguna).
-@export_range(0.0, 1.0) var drift_speed_retention: float = 0.65
+@export_range(0.0, 1.0) var drift_speed_retention: float = 0.0
 ## Freno de mano: agarre lateral que conserva la trasera (1 = sin efecto), fuerza con la que
 ## frena la trasera (N) y rapidez con la que se aplica y se suelta (1/s).
-@export var handbrake_rear_grip: float = 0.15
+@export var handbrake_rear_grip: float = 0.35
 @export var handbrake_brake_force_n: float = 5200.0
 @export var handbrake_rate: float = 12.0
 ## Agarre de cada superficie respecto al asfalto (1).
@@ -109,8 +100,8 @@ extends CharacterBody3D
 @export var throttle_release_rate: float = 7.5
 @export var brake_rise_rate: float = 9.0
 @export var brake_release_rate: float = 11.0
-@export var steering_input_rate: float = 4.8
-@export var steering_return_rate: float = 8.5
+@export var steering_input_rate: float = 5.8
+@export var steering_return_rate: float = 9.0
 @export var countersteer_input_rate: float = 8.5
 @export var input_deadzone: float = 0.015
 
@@ -122,7 +113,7 @@ extends CharacterBody3D
 @export var idle_rpm: float = 1050.0
 @export var redline_rpm: float = 7600.0
 @export var upshift_rpm_full_throttle: float = 7050.0
-@export var upshift_rpm_light_throttle: float = 5600.0
+@export var upshift_rpm_light_throttle: float = 6250.0
 @export var downshift_rpm: float = 2850.0
 @export var max_engine_torque_nm: float = 335.0
 @export var final_drive: float = 4.10
@@ -432,7 +423,7 @@ func _step_vehicle_dynamics(delta: float, boost: bool) -> void:
 	_update_drift_mode(delta, speed_abs)
 	var assist_level := stability_assist if drift_mode else grip_stability_assist
 
-	var normalized_speed := clampf(speed_abs / maxf(1.0, steering_speed_reference), 0.0, 1.0)
+	var normalized_speed := clampf(speed_abs / maxf(1.0, top_speed), 0.0, 1.0)
 	var max_steer := deg_to_rad(lerpf(max_steer_low_speed_deg, max_steer_high_speed_deg, pow(normalized_speed, steer_speed_curve)))
 	var steer_target := steering_input * max_steer
 	# Una suspensión dañada tuerce la rueda: el coche tira hacia ese lado al avanzar.
@@ -474,13 +465,8 @@ func _step_vehicle_dynamics(delta: float, boost: bool) -> void:
 	var front_normal := clampf(static_front_load - transfer, vehicle_mass * GRAVITY_ACCEL * 0.25, vehicle_mass * GRAVITY_ACCEL * 0.72)
 	var rear_normal := vehicle_mass * GRAVITY_ACCEL - front_normal
 
-	# La carga aerodinámica se reparte entre los ejes como el peso.
-	var downforce := 0.5 * AIR_DENSITY * downforce_area * longitudinal_speed * longitudinal_speed
-	var front_share := rear_distance / wheelbase
-	var max_front_force := surface_mu * (front_normal + downforce * front_share) * front_grip_bias * damage_model.front_grip_factor()
-	var max_rear_force := surface_mu * (rear_normal + downforce * (1.0 - front_share)) * damage_model.rear_grip_factor()
-	# Agarre total equivalente para las ayudas que limitan el giro.
-	var grip_mu := surface_mu * (1.0 + downforce / (vehicle_mass * GRAVITY_ACCEL))
+	var max_front_force := surface_mu * front_normal * damage_model.front_grip_factor()
+	var max_rear_force := surface_mu * rear_normal * damage_model.rear_grip_factor()
 
 	var raw_front_lateral := -front_cornering_stiffness * front_slip
 	var raw_rear_lateral := -rear_cornering_stiffness * rear_slip
@@ -555,7 +541,7 @@ func _step_vehicle_dynamics(delta: float, boost: bool) -> void:
 	# limited by the lateral acceleration the tires can physically generate.
 	if speed_abs > 8.0:
 		var kinematic_yaw := longitudinal_speed / maxf(0.5, wheelbase) * tan(steering_angle)
-		var grip_yaw_limit := grip_mu * GRAVITY_ACCEL / maxf(5.0, speed_abs) * 0.94
+		var grip_yaw_limit := surface_mu * GRAVITY_ACCEL / maxf(5.0, speed_abs) * 0.94
 		var desired_yaw_rate := clampf(kinematic_yaw, -grip_yaw_limit, grip_yaw_limit)
 		var countersteering := (
 			absf(steering_angle) > deg_to_rad(1.0)
@@ -588,7 +574,7 @@ func _step_vehicle_dynamics(delta: float, boost: bool) -> void:
 			5.0,
 			sqrt(longitudinal_speed * longitudinal_speed + lateral_speed_body * lateral_speed_body)
 		)
-		var physical_yaw_cap := grip_mu * GRAVITY_ACCEL / planar_speed * 1.48 + 0.10
+		var physical_yaw_cap := surface_mu * GRAVITY_ACCEL / planar_speed * 1.48 + 0.10
 		physical_yaw_cap = minf(physical_yaw_cap, deg_to_rad(65.0))
 		var capped_yaw := clampf(yaw_rate, -physical_yaw_cap, physical_yaw_cap)
 		if yaw_cap_smoothing > 0.0:
