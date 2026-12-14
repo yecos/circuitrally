@@ -82,8 +82,13 @@ func _draw() -> void:
 		draw_rect(Rect2(0, y, 5.0, h - 6.0), color)
 		_draw_icon(n, Vector2(h * 0.5 + 8.0, y + (h - 6.0) * 0.5), h * 0.36, color)
 		var meters := maxf(0.0, n.distance - distance)
+		# La letra se reduce hasta que el texto entero quepa antes de los metros.
+		var room := WIDTH - h - 80.0
+		var size_px := 22 if big else 16
+		while size_px > 12 and font.get_string_size(n.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x > room:
+			size_px -= 1
 		draw_string(font, Vector2(h + 14.0, y + h * 0.5 - 2.0), n.text, HORIZONTAL_ALIGNMENT_LEFT,
-			WIDTH - h - 80.0, 22 if big else 16, Color(1, 1, 1, alpha))
+			room, size_px, Color(1, 1, 1, alpha))
 		draw_string(font, Vector2(WIDTH - 66.0, y + h * 0.5 - 2.0), "%d m" % int(round(meters / 10.0) * 10.0),
 			HORIZONTAL_ALIGNMENT_RIGHT, 60.0, 18 if big else 14, color)
 		y += h
