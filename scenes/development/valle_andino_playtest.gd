@@ -45,6 +45,8 @@ const RIVAL_COUNT := 5
 const RIVAL_GAP := 30.0
 var rivals: Array[AIRacer3D] = []
 var hud: RaceHUD
+var copilot: RallyCopilotHud
+var copilot_voice: CopilotVoice
 var race_state: RaceState
 var stage_time := 0.0
 var sector_start_time := 0.0
@@ -246,8 +248,9 @@ func _build_hud() -> void:
 	for i in range(1, route.data.sectors.size()):
 		splits.append(float(route.data.sectors[i].start) / route.stage_length())
 	hud.split_fractions = splits
-	hud.controls_text = "W/S CONDUCIR  ·  A/D GIRAR  ·  ESPACIO FRENO DE MANO  ·  SHIFT TURBO  ·  X VOLVER A LA PISTA  ·  C CÁMARA  ·  H HUD  ·  P PILOTO  ·  F1–F6 SECTOR  ·  R RECUPERAR"
+	hud.controls_text = "W/S CONDUCIR  ·  A/D GIRAR  ·  ESPACIO FRENO DE MANO  ·  SHIFT TURBO  ·  X VOLVER A LA PISTA  ·  C CÁMARA  ·  H HUD  ·  M COPILOTO  ·  P PILOTO  ·  F1–F6 SECTOR  ·  R RECUPERAR"
 	add_child(hud)
+	_build_copilot()
 
 func _update_hud() -> void:
 	if hud == null:
@@ -597,6 +600,24 @@ func _decorate(node: Node3D, index: int) -> void:
 	instance.multimesh = multi
 	node.add_child(instance)
 
+## Copiloto (RALLY-09): anuncia curvas y peligros a la derecha. M lo apaga o enciende.
+func _build_copilot() -> void:
+	copilot_voice = CopilotVoice.new()
+	add_child(copilot_voice)
+	copilot = RallyCopilotHud.new()
+	copilot.name = "Copilot"
+	hud.add_child(copilot)
+	copilot.anchor_left = 1.0
+	copilot.anchor_right = 1.0
+	copilot.offset_left = -RallyCopilotHud.WIDTH - 16.0
+	copilot.offset_right = -16.0
+	copilot.offset_top = 150.0
+	copilot.offset_bottom = 150.0 + RallyCopilotHud.ROW * RallyCopilotHud.VISIBLE_AHEAD
+	copilot.set_notes(RallyPacenotes.generate_default(route.data))
+	copilot.note_announced.connect(func(n: Pacenote) -> void:
+		if copilot.visible and hud.visible:
+			copilot_voice.say(n))
+
 func _process(delta: float) -> void:
 	if loading or not is_instance_valid(player):
 		return
@@ -627,6 +648,8 @@ func _process(delta: float) -> void:
 		if label.visible:
 			label.locate(distance)
 		_update_hud()
+		if copilot:
+			copilot.update_position(distance, player.velocity.length())
 	hud_time += delta
 	if label.visible and hud_time >= 1.0/30.0:
 		hud_time = 0.0
@@ -661,6 +684,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_spawn(distance)
 		KEY_N:
 			_spawn_rivals()
+		KEY_M:
+			copilot.visible = not copilot.visible
 		KEY_ESCAPE:
 			get_tree().quit()
 		_:
